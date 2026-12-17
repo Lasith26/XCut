@@ -130,9 +130,37 @@ jobs:
           name: cachyos-pkg
           path: installer_out/*.pkg.tar.zst
 
+  build-android:
+    name: Android APK (XCut-Android.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Android APK
+        run: |
+          cd android
+          gradle assembleDebug --no-daemon
+          cd ..
+          mkdir -p installer_out
+          cp android/app/build/outputs/apk/debug/app-debug.apk installer_out/XCut-Android.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: installer_out/XCut-Android.apk
+
   release:
     name: Publish GitHub Release Assets
-    needs: [build-windows, build-linux, build-cachyos]
+    needs: [build-windows, build-linux, build-cachyos, build-android]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

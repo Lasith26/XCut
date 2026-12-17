@@ -60,7 +60,11 @@ Output installer: `installer_out\XCut-Setup.exe` (upload this file to **GitHub R
   ```bash
   ./build_linux.sh
   ```
-  GitHub Actions automatically builds `XCut-Setup.exe`, `XCut-x86_64.AppImage`, `XCut-Linux-x86_64.tar.gz`, and `xcut-*-any.pkg.tar.zst` on every `v*` tag or manual workflow run.
+  GitHub Actions automatically builds `XCut-Setup.exe`, `XCut-x86_64.AppImage`, `XCut-Linux-x86_64.tar.gz`, `xcut-*-any.pkg.tar.zst`, and `XCut-Android.apk` on every `v*` tag or manual workflow run.
+
+## Android APK (`XCut-Android.apk`)
+The `android/` folder packages `xcut_ui.html` inside a native Kotlin `WebView` + `FFmpegKit` hardware MediaCodec encoder (`com.tationx.xcut`), supporting landscape tablets/phones and portrait fallback with touch pinch-to-zoom, gallery video/audio import, and direct export to `Movies/XCut`.
+- Download **`XCut-Android.apk`** from **GitHub Releases** and install it on Android 7.0+ (`API 24+`).
 
 ## License
 MIT License — see [LICENSE](LICENSE).

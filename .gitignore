@@ -34,6 +34,15 @@ src/
 *.tar.gz
 *.pkg.tar.zst
 *.AppImage
+*.apk
+
+# Android Gradle & synced web assets
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/app/src/main/assets/
+android/app/src/main/res/drawable/ic_xcut_logo.png
 
 # OS / Editor
 .DS_Store

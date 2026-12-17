@@ -369,6 +369,31 @@
   ::-webkit-scrollbar { width: 7px; height: 7px; }
   ::-webkit-scrollbar-track { background: var(--bg0); }
   ::-webkit-scrollbar-thumb { background: #353542; border-radius: 99px; }
+
+  /* Android Touch & Landscape Tablet / Portrait Phone Responsive Layout */
+  .clip, .handle, .clip-vresize, .lane-vresize, .tl-splitter, .tl-ruler, .ov-text { touch-action: none; }
+  @media (pointer: coarse) {
+    .handle { width: 16px; }
+    .clip-vresize, .lane-vresize { height: 10px; }
+    .marker-pin { width: 20px; height: 26px; }
+    .marker-pin .mk-x { display: block; right: -12px; width: 15px; height: 15px; line-height: 15px; }
+  }
+  @media (max-width: 1024px) {
+    .topbar { overflow-x: auto; gap: 5px; }
+    .proj-name { width: 120px; }
+    .left-pane { width: 256px; min-width: 210px; }
+    .rail { width: 46px; }
+    .right-pane { width: 224px; min-width: 195px; }
+    .tl-headers { width: 88px; }
+    .timeline-pane { height: 230px; min-height: 150px; }
+  }
+  @media (max-width: 720px) and (orientation: portrait) {
+    .upper { flex-direction: column; overflow-y: auto; }
+    .center-pane { min-height: 210px; min-width: 0; flex: 1 0 210px; order: 1; }
+    .left-pane { width: 100%; min-width: 0; max-height: 180px; border-right: none; border-top: 1px solid var(--bd); order: 2; }
+    .right-pane { width: 100%; min-width: 0; max-height: 165px; border-left: none; border-top: 1px solid var(--bd); order: 3; }
+    .timeline-pane { height: 220px; }
+  }
 </style>
 </head>
 <body>
@@ -1472,7 +1497,64 @@ function initTimelineSplitter() {
   });
 }
 
+function initAndroidBridge() {
+  if (window.pywebview && window.pywebview.api) return;
+  if (!window.__xcutAndroid || typeof window.__xcutAndroid.callAsync !== 'function') return;
+  const pending = new Map();
+  let seq = 1;
+  window.__onAndroidBridgeResult = (reqId, payload) => {
+    const cb = pending.get(reqId);
+    if (!cb) return;
+    pending.delete(reqId);
+    if (payload && payload.ok) cb.resolve(payload.data);
+    else cb.reject(new Error((payload && payload.error) || 'Android bridge error'));
+  };
+  const apiProxy = new Proxy({}, {
+    get(_t, prop) {
+      return (...args) => new Promise((resolve, reject) => {
+        const reqId = `and_${Date.now()}_${seq++}`;
+        pending.set(reqId, { resolve, reject });
+        try {
+          window.__xcutAndroid.callAsync(reqId, String(prop), JSON.stringify(args));
+        } catch (err) {
+          pending.delete(reqId);
+          reject(err);
+        }
+      });
+    },
+  });
+  window.pywebview = { api: apiProxy };
+}
+
+function initMobileTimelinePinch() {
+  const sc = document.getElementById('tlScroll');
+  if (!sc) return;
+  let startDist = 0, startZoom = S.zoom;
+  sc.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length === 2) {
+      startDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      startZoom = S.zoom;
+    }
+  }, { passive: true });
+  sc.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length === 2 && startDist > 10) {
+      e.preventDefault();
+      const d = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY
+      );
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
+      setZoom(startZoom * (d / startDist), midX);
+    }
+  }, { passive: false });
+}
+
 async function boot() {
+  initAndroidBridge();
+  initMobileTimelinePinch();
   resizeStage();
   initTimelineSplitter();
   setTrackHeights(S.vidTrackH, S.audTrackH, false);
@@ -1494,9 +1576,11 @@ async function boot() {
       const b = document.getElementById('gpuBadge');
       b.textContent = st.nvenc ? (st.hwDecode ? `GPU NVENC + ${st.hwDecode.toUpperCase()}` : 'NVENC 4K GPU') : (st.hwDecode ? `HW ${st.hwDecode.toUpperCase()}` : 'CPU x264');
       if (st.nvenc || st.hwDecode) b.classList.add('gpu');
-      const autoLite = (!st.nvenc && !st.hwDecode) || ((navigator.hardwareConcurrency || 8) <= 4);
+      const autoLite = (st.platform === 'android') || (!st.nvenc && !st.hwDecode) || ((navigator.hardwareConcurrency || 8) <= 4);
       toggleLiteMode(autoLite, true);
-      document.getElementById('expGpuTag').textContent = st.nvenc ? 'NVIDIA NVENC GPU' : 'CPU Encoder';
+      document.getElementById('expGpuTag').textContent = st.nvenc ? 'NVIDIA NVENC GPU' : (st.platform === 'android' ? 'Android MediaCodec HW' : 'CPU Encoder');
+      const rpcBtn = document.getElementById('rpcBtn');
+      if (rpcBtn && st.platform === 'android') rpcBtn.style.display = 'none';
       if (st.version) S.version = st.version;
       if (st.releasesUrl) S.releasesUrl = st.releasesUrl;
       const ul = document.getElementById('updBtnLbl');
