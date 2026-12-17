@@ -24,11 +24,7 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib/xcut" \
          "$APPDIR/usr/share/icons/hicolor/256x256/apps" \
          "$TOOLS_DIR" "$DIR/installer_out"
 
-echo "=== 2. Copying XCut PyInstaller bundle ==="
-cp -a "$DIR/dist/XCut/." "$APPDIR/usr/lib/xcut/"
-cp "$DIR/xcut_logo.png" "$APPDIR/usr/lib/xcut/xcut_logo.png"
-
-echo "=== 3. Bundling static FFmpeg & FFprobe (zero host FFmpeg required) ==="
+echo "=== 2. Downloading static FFmpeg & FFprobe ==="
 if [ ! -x "$TOOLS_DIR/ffmpeg" ] || [ ! -x "$TOOLS_DIR/ffprobe" ]; then
   FF_URL="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
   curl -fsSL "$FF_URL" -o "$TOOLS_DIR/ffmpeg.tar.xz"
@@ -37,8 +33,6 @@ if [ ! -x "$TOOLS_DIR/ffmpeg" ] || [ ! -x "$TOOLS_DIR/ffprobe" ]; then
   cp "$FF_BIN_DIR/ffmpeg" "$FF_BIN_DIR/ffprobe" "$TOOLS_DIR/"
   rm -rf "$TOOLS_DIR/ffmpeg.tar.xz" "$TOOLS_DIR"/ffmpeg-master-*
 fi
-cp "$TOOLS_DIR/ffmpeg" "$TOOLS_DIR/ffprobe" "$APPDIR/usr/bin/"
-chmod +x "$APPDIR/usr/bin/ffmpeg" "$APPDIR/usr/bin/ffprobe"
 
 echo "=== 4. Writing desktop metadata & icon ==="
 cat > "$APPDIR/usr/share/applications/xcut.desktop" <<'EOF'
@@ -99,6 +93,19 @@ EXTRA_LIBS=()
 GTK_LIB="$(ldconfig -p | awk '/libgtk-3\.so\.0/{print $NF; exit}')"
 [ -n "$GTK_LIB" ] && EXTRA_LIBS+=(--library "$GTK_LIB")
 
+"$LD_BIN" --appimage-extract-and-run \
+  --appdir "$APPDIR" \
+  -d "$APPDIR/usr/share/applications/xcut.desktop" \
+  -i "$APPDIR/usr/share/icons/hicolor/256x256/apps/xcut.png" \
+  "${EXTRA_LIBS[@]}" \
+  --plugin gtk
+
+echo "=== 6b. Copying XCut bundle, FFmpeg & WebKit/GStreamer runtime after linuxdeploy ==="
+cp -a "$DIR/dist/XCut/." "$APPDIR/usr/lib/xcut/"
+cp "$DIR/xcut_logo.png" "$APPDIR/usr/lib/xcut/xcut_logo.png"
+cp "$TOOLS_DIR/ffmpeg" "$TOOLS_DIR/ffprobe" "$APPDIR/usr/bin/"
+chmod +x "$APPDIR/usr/bin/ffmpeg" "$APPDIR/usr/bin/ffprobe"
+
 for wdir in /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1 /usr/lib/x86_64-linux-gnu/webkit2gtk-4.0; do
   if [ -d "$wdir" ]; then
     mkdir -p "$APPDIR/usr/lib/x86_64-linux-gnu"
@@ -111,13 +118,6 @@ if [ -d /usr/lib/x86_64-linux-gnu/gstreamer-1.0 ]; then
   mkdir -p "$APPDIR/usr/lib/x86_64-linux-gnu"
   cp -a /usr/lib/x86_64-linux-gnu/gstreamer-1.0 "$APPDIR/usr/lib/x86_64-linux-gnu/"
 fi
-
-"$LD_BIN" --appimage-extract-and-run \
-  --appdir "$APPDIR" \
-  -d "$APPDIR/usr/share/applications/xcut.desktop" \
-  -i "$APPDIR/usr/share/icons/hicolor/256x256/apps/xcut.png" \
-  "${EXTRA_LIBS[@]}" \
-  --plugin gtk
 
 # Keep linuxdeploy's apprun-hooks while delegating to our wrapper script
 cat > "$APPDIR/AppRun" <<'EOF'
