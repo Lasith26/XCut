@@ -1,5 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
 from PyInstaller.utils.hooks import collect_all
+
+IS_WIN = sys.platform.startswith('win')
 
 datas = [
     ('xcut_ui.html', '.'),
@@ -9,10 +12,6 @@ datas = [
 binaries = []
 hiddenimports = [
     'webview',
-    'webview.platforms.edgechromium',
-    'webview.platforms.winforms',
-    'clr_loader',
-    'pythonnet',
     'bottle',
     'proxy_tools',
     'soundfile',
@@ -21,8 +20,24 @@ hiddenimports = [
     'ctranslate2',
     'google.genai',
 ]
+if IS_WIN:
+    hiddenimports += [
+        'webview.platforms.edgechromium',
+        'webview.platforms.winforms',
+        'clr_loader',
+        'pythonnet',
+    ]
+    collect_pkgs = ('webview', 'librosa', 'soundfile', 'faster_whisper', 'ctranslate2', 'clr_loader', 'pythonnet')
+else:
+    hiddenimports += [
+        'webview.platforms.gtk',
+        'gi',
+        'gi.repository.Gtk',
+        'gi.repository.WebKit2',
+    ]
+    collect_pkgs = ('webview', 'librosa', 'soundfile', 'faster_whisper', 'ctranslate2')
 
-for pkg in ('webview', 'librosa', 'soundfile', 'faster_whisper', 'ctranslate2', 'clr_loader', 'pythonnet'):
+for pkg in collect_pkgs:
     try:
         d, b, h = collect_all(pkg)
         datas += d
@@ -58,7 +73,7 @@ exe = EXE(
     upx=False,
     console=False,
     disable_windowed_traceback=False,
-    icon='xcut_logo.ico',
+    icon='xcut_logo.ico' if IS_WIN else 'xcut_logo.png',
 )
 
 coll = COLLECT(

@@ -5,13 +5,18 @@ import mimetypes
 import os
 import re
 import shutil
+import socket
 import socketserver
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import urllib.parse
 import uuid
+import webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -28,12 +33,30 @@ except Exception:
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".flv", ".wmv"}
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg", ".opus", ".wma"}
 
+APP_VERSION = "1.0.1"
+GITHUB_REPO = "Lasith26/XCut"
+RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
+LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+DEFAULT_DISCORD_CLIENT_ID = "1583093009644265494"
+
+
+def _parse_version(ver: str) -> tuple:
+    parts = [int(x) for x in re.findall(r"\d+", str(ver or "0"))]
+    return tuple(parts) if parts else (0,)
+
 IS_FROZEN = getattr(sys, "frozen", False)
 EXE_DIR = Path(sys.executable).parent if IS_FROZEN else Path(__file__).parent
 BASE_DIR = Path(getattr(sys, "_MEIPASS", EXE_DIR)) if IS_FROZEN else Path(__file__).parent
-APP_DATA_DIR = (Path(os.environ.get("APPDATA", Path.home())) / "XCut") if IS_FROZEN else BASE_DIR
+if IS_FROZEN:
+    if os.name == "nt":
+        APP_DATA_DIR = Path(os.environ.get("APPDATA", Path.home())) / "XCut"
+    else:
+        APP_DATA_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "XCut"
+else:
+    APP_DATA_DIR = BASE_DIR
 APP_DATA_DIR.mkdir(parents=True, exist_ok=True)
 CONFIG_PATH = APP_DATA_DIR / "config.json"
+AUTOSAVE_PATH = APP_DATA_DIR / "autosave.xcut"
 UI_HTML_PATH = BASE_DIR / "xcut_ui.html"
 LOGO_PATH = BASE_DIR / "xcut_logo.png"
 ICON_PATH = BASE_DIR / "xcut_logo.ico"
@@ -44,6 +67,8 @@ os.environ["PATH"] = f"{EXE_DIR}{os.pathsep}{BASE_DIR}{os.pathsep}" + os.environ
 
 MEDIA_LOCK = threading.Lock()
 MEDIA_FILES = {}
+PROBE_CACHE = {}
+PROBE_LOCK = threading.Lock()
 
 mimetypes.add_type("video/mp4", ".mp4")
 mimetypes.add_type("video/quicktime", ".mov")
@@ -79,10 +104,30 @@ def get_encoders():
     return ("h264_nvenc" in out), ("hevc_nvenc" in out)
 
 
+def get_hw_decode() -> str:
+    out = (run_cmd(["ffmpeg", "-hide_banner", "-hwaccels"]).stdout or "").lower().splitlines()
+    accels = {line.strip() for line in out if line.strip() and "hardware" not in line}
+    prefs = ("cuda", "d3d11va", "d3d12va", "qsv") if os.name == "nt" else ("cuda", "vaapi", "qsv", "vulkan")
+    for pref in prefs:
+        if pref in accels:
+            return pref
+    return ""
+
+
 def probe_media(path: str) -> dict:
+    norm = os.path.normpath(path)
+    try:
+        st = os.stat(norm)
+        ck = (norm, st.st_mtime_ns, st.st_size)
+        with PROBE_LOCK:
+            if ck in PROBE_CACHE:
+                return dict(PROBE_CACHE[ck])
+    except OSError:
+        ck = None
+
     res = run_cmd([
         "ffprobe", "-v", "error", "-print_format", "json",
-        "-show_format", "-show_streams", path,
+        "-show_format", "-show_streams", norm,
     ])
     if res.returncode != 0:
         raise RuntimeError(f"ffprobe failed: {res.stderr[:250]}")
@@ -91,18 +136,22 @@ def probe_media(path: str) -> dict:
     streams = data.get("streams", [])
     has_audio = any(s.get("codec_type") == "audio" for s in streams)
     v_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
-    return {
+    meta = {
         "duration": max(0.2, duration),
         "hasAudio": has_audio,
         "width": int(v_stream.get("width", 1920)) if v_stream else 0,
         "height": int(v_stream.get("height", 1080)) if v_stream else 0,
     }
+    if ck is not None:
+        with PROBE_LOCK:
+            PROBE_CACHE[ck] = dict(meta)
+    return meta
 
 
-def extract_waveform(path: str, bins: int = 120) -> list:
+def extract_waveform(path: str, bins: int = 96) -> list:
     try:
         res = subprocess.run(
-            ["ffmpeg", "-v", "error", "-t", "900", "-i", path, "-vn", "-ac", "1", "-ar", "4000", "-f", "s16le", "-"],
+            ["ffmpeg", "-v", "error", "-t", "600", "-i", path, "-vn", "-ac", "1", "-ar", "2000", "-f", "s16le", "-"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
@@ -122,10 +171,204 @@ def extract_waveform(path: str, bins: int = 120) -> list:
         return [0.25] * bins
 
 
-def extract_thumbnail(path: str, out_jpg: Path, duration: float) -> bool:
+def extract_thumbnail(path: str, out_jpg: Path, duration: float, hw_decode: str = "") -> bool:
     ss = min(1.0, max(0.0, duration * 0.15))
-    res = run_cmd(["ffmpeg", "-y", "-ss", f"{ss:.2f}", "-i", path, "-vframes", "1", "-vf", "scale=320:-2", "-q:v", "5", str(out_jpg)])
+    cmd = ["ffmpeg", "-y"]
+    if hw_decode:
+        cmd += ["-hwaccel", "auto"]
+    cmd += ["-ss", f"{ss:.2f}", "-noaccurate_seek", "-i", path, "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "6", str(out_jpg)]
+    res = run_cmd(cmd)
+    if (res.returncode != 0 or not out_jpg.exists()) and hw_decode:
+        res = run_cmd(["ffmpeg", "-y", "-ss", f"{ss:.2f}", "-i", path, "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "6", str(out_jpg)])
     return res.returncode == 0 and out_jpg.exists()
+
+
+class DiscordRPC:
+    """Lightweight cross-platform Discord Rich Presence client (Windows named pipe + Linux/Unix socket)."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._pipe = None
+        self._sock = None
+        self._enabled = False
+        self._client_id = ""
+        self._connected = False
+        self._state_str = "off"
+        self._detail_str = ""
+        self._start_ts = int(time.time())
+        self._last_activity = None
+
+    def _close_pipe(self):
+        if self._pipe is not None:
+            try:
+                self._pipe.close()
+            except Exception:
+                pass
+            self._pipe = None
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except Exception:
+                pass
+            self._sock = None
+        self._connected = False
+
+    def _read_exact(self, n: int) -> bytes:
+        if self._sock is not None:
+            buf = bytearray()
+            while len(buf) < n:
+                chunk = self._sock.recv(n - len(buf))
+                if not chunk:
+                    raise EOFError("Discord IPC closed")
+                buf.extend(chunk)
+            return bytes(buf)
+        data = self._pipe.read(n)
+        if not data or len(data) < n:
+            raise EOFError("Discord IPC closed")
+        return data
+
+    def _send(self, opcode: int, payload: dict):
+        data = json.dumps(payload).encode("utf-8")
+        frame = struct.pack("<II", opcode, len(data)) + data
+        if self._sock is not None:
+            self._sock.sendall(frame)
+        else:
+            self._pipe.write(frame)
+            self._pipe.flush()
+
+    def _recv(self):
+        hdr = self._read_exact(8)
+        op, length = struct.unpack("<II", hdr)
+        body = self._read_exact(length) if length > 0 else b""
+        return op, json.loads(body.decode("utf-8", errors="replace")) if body else {}
+
+    def _unix_socket_candidates(self):
+        dirs = []
+        for env_k in ("XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"):
+            val = os.environ.get(env_k)
+            if val:
+                dirs.append(Path(val))
+        dirs.append(Path("/tmp"))
+        if os.environ.get("XDG_RUNTIME_DIR"):
+            rt = Path(os.environ["XDG_RUNTIME_DIR"])
+            dirs.extend([rt / "app" / "com.discordapp.Discord", rt / "snap.discord"])
+        seen = set()
+        for d in dirs:
+            for i in range(10):
+                cand = str(d / f"discord-ipc-{i}")
+                if cand not in seen:
+                    seen.add(cand)
+                    yield cand
+
+    def _connect(self) -> bool:
+        cid = self._client_id.strip()
+        if not cid:
+            self._state_str = "needs_id"
+            self._detail_str = "Set Discord App ID"
+            return False
+
+        if os.name == "nt":
+            for i in range(10):
+                pipe_path = rf"\\.\pipe\discord-ipc-{i}"
+                try:
+                    f = open(pipe_path, "r+b", buffering=0)
+                    self._pipe = f
+                    self._send(0, {"v": 1, "client_id": cid})
+                    self._recv()
+                    self._connected = True
+                    self._state_str = "connected"
+                    self._detail_str = "Connected to Discord"
+                    return True
+                except Exception:
+                    self._close_pipe()
+        elif hasattr(socket, "AF_UNIX"):
+            for sock_path in self._unix_socket_candidates():
+                if not os.path.exists(sock_path):
+                    continue
+                try:
+                    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    s.settimeout(3.0)
+                    s.connect(sock_path)
+                    self._sock = s
+                    self._send(0, {"v": 1, "client_id": cid})
+                    self._recv()
+                    self._connected = True
+                    self._state_str = "connected"
+                    self._detail_str = "Connected to Discord"
+                    return True
+                except Exception:
+                    self._close_pipe()
+        else:
+            self._state_str = "unsupported"
+            return False
+
+        self._state_str = "waiting"
+        self._detail_str = "Open Discord desktop app"
+        return False
+
+    def configure(self, enabled: bool, client_id: str) -> dict:
+        with self._lock:
+            new_cid = (client_id or "").strip()
+            changed = (bool(enabled) != self._enabled) or (new_cid != self._client_id)
+            self._enabled = bool(enabled)
+            self._client_id = new_cid
+            if not self._enabled:
+                self._close_pipe()
+                self._state_str = "off"
+                self._detail_str = "Disabled"
+            elif changed:
+                self._close_pipe()
+                self._start_ts = int(time.time())
+                self._connect()
+                if self._connected and self._last_activity:
+                    self._push_locked(self._last_activity)
+        return self.status()
+
+    def _push_locked(self, act: dict):
+        if not self._enabled:
+            return
+        if not self._connected and not self._connect():
+            return
+        try:
+            activity = {
+                "details": str(act.get("details") or "Editing in XCut")[:128],
+                "state": str(act.get("state") or "Idle")[:128],
+                "timestamps": {"start": self._start_ts},
+                "assets": {
+                    "large_image": "xcut_logo",
+                    "large_text": "XCut 4K Video Editor",
+                },
+            }
+            self._send(1, {
+                "cmd": "SET_ACTIVITY",
+                "args": {"pid": os.getpid(), "activity": activity},
+                "nonce": uuid.uuid4().hex,
+            })
+            self._recv()
+            self._state_str = "connected"
+        except Exception as ex:
+            self._close_pipe()
+            self._state_str = "waiting"
+            self._detail_str = str(ex)[:60]
+
+    def update(self, act: dict) -> dict:
+        with self._lock:
+            self._last_activity = dict(act or {})
+            self._push_locked(self._last_activity)
+        return self.status()
+
+    def status(self) -> dict:
+        with self._lock:
+            return {
+                "enabled": self._enabled,
+                "clientId": self._client_id,
+                "state": self._state_str,
+                "detail": self._detail_str,
+            }
+
+    def shutdown(self):
+        with self._lock:
+            self._close_pipe()
 
 
 def build_atempo_chain(speed: float) -> str:
@@ -569,37 +812,79 @@ class BridgeAPI:
         self._port = port
         self._window = None
         self._nvenc, self._hevc_nvenc = get_encoders()
+        self._hw_decode = get_hw_decode()
         self._export_lock = threading.Lock()
         self._export_proc = None
         self._export_state = {
             "active": False, "progress": 0, "currentSec": 0.0, "speed": "--",
             "message": "Idle", "done": False, "error": "", "outPath": "",
         }
+        self._upd_lock = threading.Lock()
+        self._upd_state = {
+            "active": False, "progress": 0, "message": "Idle",
+            "done": False, "error": "", "filePath": "",
+        }
+        self._rpc = DiscordRPC()
+        cfg = self._load_config()
+        if cfg.get("discord_rpc_enabled") and cfg.get("discord_client_id"):
+            threading.Thread(
+                target=self._rpc.configure,
+                args=(True, cfg.get("discord_client_id", "")),
+                daemon=True,
+            ).start()
 
     def _set_window(self, win):
         self._window = win
 
     def _load_config(self) -> dict:
-        if CONFIG_PATH.exists():
-            try:
-                return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            except Exception:
-                pass
-        return {
+        defaults = {
             "gemini_key": "", "gemini_model": "gemini-4-hydrogen",
             "eleven_key": "", "eleven_voice_id": "pNInz6obpgDQGcFmaJgB",
             "eleven_model": "eleven_multilingual_v2",
+            "discord_rpc_enabled": True,
+            "discord_client_id": DEFAULT_DISCORD_CLIENT_ID,
+            "autosave_enabled": True,
         }
+        if CONFIG_PATH.exists():
+            try:
+                defaults.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+            except Exception:
+                pass
+        if not (defaults.get("discord_client_id") or "").strip():
+            defaults["discord_client_id"] = DEFAULT_DISCORD_CLIENT_ID
+        return defaults
 
-    def _register_media(self, path: str, kind: str, forced_id: str = None) -> dict:
+    def _schedule_waveform(self, mid: str, path: str):
+        def _run():
+            wave = extract_waveform(path, 96)
+            with MEDIA_LOCK:
+                info = MEDIA_FILES.get(mid)
+                if not info:
+                    return
+                info["wave"] = wave
+            if self._window:
+                try:
+                    self._window.evaluate_js(f"window.__onMediaWaveform && window.__onMediaWaveform({json.dumps(mid)}, {json.dumps(wave)})")
+                except Exception:
+                    pass
+        threading.Thread(target=_run, daemon=True).start()
+
+    def _register_media(self, path: str, kind: str, forced_id: str = None, async_wave: bool = True) -> dict:
         meta = probe_media(path)
         mid = forced_id or uuid.uuid4().hex[:12]
         thumb_path = None
         if kind == "video":
             tp = TEMP_DIR / f"{mid}.jpg"
-            if extract_thumbnail(path, tp, meta["duration"]):
+            if extract_thumbnail(path, tp, meta["duration"], self._hw_decode):
                 thumb_path = str(tp)
-        wave = extract_waveform(path, 120) if (kind == "audio" or meta["hasAudio"]) else [0.05] * 120
+        has_wave = (kind == "audio" or meta["hasAudio"])
+        if has_wave and not async_wave:
+            wave = extract_waveform(path, 96)
+        elif has_wave:
+            wave = [0.18] * 48
+        else:
+            wave = [0.05] * 48
+
         info = {
             "id": mid, "kind": kind, "name": Path(path).name, "path": path,
             "duration": round(meta["duration"], 3), "width": meta["width"], "height": meta["height"],
@@ -610,7 +895,30 @@ class BridgeAPI:
         }
         with MEDIA_LOCK:
             MEDIA_FILES[mid] = info
+        if has_wave and async_wave:
+            self._schedule_waveform(mid, path)
         return {k: v for k, v in info.items() if k != "thumbPath"}
+
+    def _register_many(self, entries: list) -> tuple:
+        """Register [(path, kind, forced_id), ...] in parallel for fast multi-file import."""
+        if not entries:
+            return [], []
+        if len(entries) == 1:
+            p, k, fid = entries[0]
+            try:
+                return [self._register_media(p, k, forced_id=fid, async_wave=True)], []
+            except Exception as e:
+                return [], [f"{Path(p).name}: {e}"]
+
+        items, errors = [], []
+        with ThreadPoolExecutor(max_workers=min(4, len(entries))) as pool:
+            futs = [(p, pool.submit(self._register_media, p, k, fid, True)) for (p, k, fid) in entries]
+            for p, fut in futs:
+                try:
+                    items.append(fut.result())
+                except Exception as e:
+                    errors.append(f"{Path(p).name}: {e}")
+        return items, errors
 
     def _open_dialog(self, filetypes, multiple=True):
         mode = webview.FileDialog.OPEN if hasattr(webview, "FileDialog") else webview.OPEN_DIALOG
@@ -627,13 +935,213 @@ class BridgeAPI:
         return res[0] if isinstance(res, (list, tuple)) else str(res)
 
     def init_state(self) -> dict:
-        return {"nvenc": self._nvenc, "hevcNvenc": self._hevc_nvenc, "config": self._load_config(), "port": self._port}
+        return {
+            "version": APP_VERSION,
+            "releasesUrl": RELEASES_URL,
+            "nvenc": self._nvenc,
+            "hevcNvenc": self._hevc_nvenc,
+            "hwDecode": self._hw_decode,
+            "config": self._load_config(),
+            "port": self._port,
+            "discord": self._rpc.status(),
+        }
 
     def save_config(self, cfg: dict) -> dict:
         merged = self._load_config()
         merged.update(cfg or {})
         CONFIG_PATH.write_text(json.dumps(merged, indent=2), encoding="utf-8")
         return {"ok": True}
+
+    def get_discord_status(self) -> dict:
+        return self._rpc.status()
+
+    def configure_discord_rpc(self, enabled: bool, client_id: str = "") -> dict:
+        cfg = self._load_config()
+        cfg["discord_rpc_enabled"] = bool(enabled)
+        cfg["discord_client_id"] = (client_id or "").strip() or DEFAULT_DISCORD_CLIENT_ID
+        CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        return self._rpc.configure(bool(enabled), cfg["discord_client_id"])
+
+    def update_discord_presence(self, payload: dict) -> dict:
+        return self._rpc.update(payload or {})
+
+    def check_for_updates(self) -> dict:
+        try:
+            resp = requests.get(
+                LATEST_RELEASE_API,
+                headers={"Accept": "application/vnd.github+json", "User-Agent": f"XCut/{APP_VERSION}"},
+                timeout=6,
+            )
+            if resp.status_code == 404:
+                return {
+                    "ok": True,
+                    "currentVersion": APP_VERSION,
+                    "latestVersion": APP_VERSION,
+                    "hasUpdate": False,
+                    "noReleases": True,
+                    "releaseName": "",
+                    "notes": "No GitHub releases published yet.",
+                    "htmlUrl": RELEASES_URL,
+                    "downloadUrl": "",
+                    "assetName": "",
+                }
+            if resp.status_code != 200:
+                return {
+                    "ok": False,
+                    "currentVersion": APP_VERSION,
+                    "hasUpdate": False,
+                    "htmlUrl": RELEASES_URL,
+                    "error": f"GitHub returned HTTP {resp.status_code}",
+                }
+            data = resp.json()
+            tag = (data.get("tag_name") or "").strip()
+            latest_ver = tag.lstrip("vV") or APP_VERSION
+            has_update = _parse_version(latest_ver) > _parse_version(APP_VERSION)
+            assets = data.get("assets") or []
+            setup_asset = None
+            if os.name == "nt":
+                for a in assets:
+                    nm = (a.get("name") or "").lower()
+                    if nm.endswith(".exe") and ("setup" in nm or "xcut" in nm):
+                        setup_asset = a
+                        break
+                if not setup_asset and assets:
+                    setup_asset = next((a for a in assets if (a.get("name") or "").lower().endswith(".exe")), None)
+            else:
+                is_arch = os.path.exists("/etc/arch-release")
+                exts = (".pkg.tar.zst", ".appimage", ".tar.gz") if is_arch else (".appimage", ".tar.gz", ".pkg.tar.zst")
+                for ext in exts:
+                    setup_asset = next(
+                        (a for a in assets if (a.get("name") or "").lower().endswith(ext)),
+                        None,
+                    )
+                    if setup_asset:
+                        break
+            return {
+                "ok": True,
+                "currentVersion": APP_VERSION,
+                "latestVersion": latest_ver,
+                "tagName": tag,
+                "hasUpdate": has_update,
+                "noReleases": False,
+                "releaseName": data.get("name") or tag or f"v{latest_ver}",
+                "publishedAt": (data.get("published_at") or "")[:10],
+                "notes": (data.get("body") or "").strip(),
+                "htmlUrl": data.get("html_url") or RELEASES_URL,
+                "downloadUrl": setup_asset.get("browser_download_url", "") if setup_asset else "",
+                "assetName": setup_asset.get("name", "") if setup_asset else "",
+                "assetSize": setup_asset.get("size", 0) if setup_asset else 0,
+            }
+        except Exception as e:
+            return {
+                "ok": False,
+                "currentVersion": APP_VERSION,
+                "hasUpdate": False,
+                "htmlUrl": RELEASES_URL,
+                "error": str(e),
+            }
+
+    def open_releases_page(self, url: str = "") -> dict:
+        target = (url or "").strip() or RELEASES_URL
+        if not target.startswith("https://github.com/"):
+            target = RELEASES_URL
+        try:
+            webbrowser.open(target)
+            return {"ok": True, "url": target}
+        except Exception as e:
+            return {"error": str(e)}
+
+    def download_and_install_update(self, download_url: str, asset_name: str = "XCut-Setup.exe") -> dict:
+        url = (download_url or "").strip()
+        allowed = (
+            "https://github.com/",
+            "https://objects.githubusercontent.com/",
+            "https://release-assets.githubusercontent.com/",
+        )
+        if not url.startswith(allowed):
+            return {"error": "Invalid update download URL."}
+        with self._upd_lock:
+            if self._upd_state["active"]:
+                return {"error": "Update download already in progress."}
+            safe_name = Path(asset_name or "XCut-Setup.exe").name or "XCut-Setup.exe"
+            self._upd_state = {
+                "active": True, "progress": 0, "message": f"Downloading {safe_name}...",
+                "done": False, "error": "", "filePath": "",
+            }
+        threading.Thread(
+            target=self._update_download_worker, args=(url, safe_name), daemon=True
+        ).start()
+        return {"ok": True}
+
+    def get_update_download_status(self) -> dict:
+        with self._upd_lock:
+            return dict(self._upd_state)
+
+    def _update_download_worker(self, url: str, safe_name: str):
+        is_archive = os.name != "nt" and not safe_name.lower().endswith(".appimage")
+        dl_dir = (Path.home() / "Downloads") if (is_archive and (Path.home() / "Downloads").is_dir()) else Path(tempfile.gettempdir())
+        dest = dl_dir / safe_name
+        try:
+            with requests.get(
+                url, stream=True, timeout=20,
+                headers={"User-Agent": f"XCut/{APP_VERSION}"},
+            ) as r:
+                r.raise_for_status()
+                total = int(r.headers.get("content-length") or 0)
+                downloaded = 0
+                with open(dest, "wb") as f:
+                    for chunk in r.iter_content(chunk_size=65536):
+                        if not chunk:
+                            continue
+                        f.write(chunk)
+                        downloaded += len(chunk)
+                        pct = int(min(99, (downloaded / total) * 100)) if total > 0 else 0
+                        with self._upd_lock:
+                            self._upd_state["progress"] = pct
+                            self._upd_state["message"] = f"Downloading... {downloaded // (1024 * 1024)} MB" + (
+                                f" / {total // (1024 * 1024)} MB" if total else ""
+                            )
+            if os.name == "nt":
+                with self._upd_lock:
+                    self._upd_state.update({
+                        "active": False, "progress": 100,
+                        "message": "Launching installer...",
+                        "done": True, "filePath": str(dest),
+                    })
+                subprocess.Popen([str(dest)], close_fds=True)
+                if self._window:
+                    threading.Timer(0.8, self._close_window_safe).start()
+            elif safe_name.lower().endswith(".appimage"):
+                os.chmod(dest, 0o755)
+                with self._upd_lock:
+                    self._upd_state.update({
+                        "active": False, "progress": 100,
+                        "message": "Launching updated AppImage...",
+                        "done": True, "filePath": str(dest),
+                    })
+                subprocess.Popen([str(dest)], start_new_session=True, close_fds=True)
+                if self._window:
+                    threading.Timer(0.8, self._close_window_safe).start()
+            else:
+                with self._upd_lock:
+                    self._upd_state.update({
+                        "active": False, "progress": 100,
+                        "message": f"Saved to {dest}",
+                        "done": True, "filePath": str(dest),
+                    })
+                subprocess.Popen(["xdg-open", str(dest.parent)], start_new_session=True, close_fds=True)
+        except Exception as e:
+            with self._upd_lock:
+                self._upd_state.update({
+                    "active": False, "error": str(e), "message": f"Download failed: {e}",
+                })
+
+    def _close_window_safe(self):
+        try:
+            if self._window:
+                self._window.destroy()
+        except Exception:
+            pass
 
     def toggle_fullscreen(self) -> dict:
         try:
@@ -642,6 +1150,21 @@ class BridgeAPI:
             return {"ok": True}
         except Exception as e:
             return {"error": str(e)}
+
+    def delete_media(self, media_ids: list) -> dict:
+        removed = []
+        with MEDIA_LOCK:
+            for mid in media_ids or []:
+                info = MEDIA_FILES.pop(mid, None)
+                if info:
+                    removed.append(mid)
+                    tp = info.get("thumbPath")
+                    if tp and os.path.exists(tp):
+                        try:
+                            os.remove(tp)
+                        except OSError:
+                            pass
+        return {"removed": removed}
 
     def save_project(self, project: dict, current_path: str = "", save_as: bool = False) -> dict:
         try:
@@ -658,52 +1181,94 @@ class BridgeAPI:
         except Exception as e:
             return {"error": str(e)}
 
-    def open_project(self) -> dict:
+    def autosave_project(self, project: dict, project_path: str = "") -> dict:
         try:
-            paths = self._open_dialog(("XCut Project (*.xcut;*.cutflow;*.json)", "All Files (*.*)"), multiple=False)
-            if not paths:
-                return {"cancelled": True}
-            proj_path = paths[0]
+            payload = dict(project or {})
+            payload["_autosavedAt"] = time.time()
+            tmp = AUTOSAVE_PATH.with_suffix(".tmp")
+            tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            os.replace(tmp, AUTOSAVE_PATH)
+            pp = (project_path or "").strip()
+            if pp and os.path.isfile(pp):
+                p_tmp = Path(pp).with_suffix(".xcut.tmp")
+                p_tmp.write_text(json.dumps(project, indent=2), encoding="utf-8")
+                os.replace(p_tmp, pp)
+            return {"ok": True, "savedAt": time.strftime("%H:%M:%S")}
+        except Exception as e:
+            return {"error": str(e)}
+
+    def check_autosave(self) -> dict:
+        try:
+            if not AUTOSAVE_PATH.exists():
+                return {"exists": False}
+            data = json.loads(AUTOSAVE_PATH.read_text(encoding="utf-8"))
+            has_content = bool(data.get("clips") or data.get("texts") or data.get("audios") or data.get("bgms") or data.get("voices") or data.get("media"))
+            if not has_content:
+                return {"exists": False}
+            ts = float(data.get("_autosavedAt") or AUTOSAVE_PATH.stat().st_mtime)
+            return {
+                "exists": True,
+                "name": data.get("name", "Untitled"),
+                "savedTime": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)),
+                "clipCount": len(data.get("clips") or []),
+            }
+        except Exception:
+            return {"exists": False}
+
+    def restore_autosave(self) -> dict:
+        if not AUTOSAVE_PATH.exists():
+            return {"error": "No autosave found."}
+        return self._load_project_from_path(str(AUTOSAVE_PATH))
+
+    def clear_autosave(self) -> dict:
+        try:
+            if AUTOSAVE_PATH.exists():
+                AUTOSAVE_PATH.unlink()
+            return {"ok": True}
+        except Exception as e:
+            return {"error": str(e)}
+
+    def _load_project_from_path(self, proj_path: str) -> dict:
+        try:
             data = json.loads(Path(proj_path).read_text(encoding="utf-8"))
-            media_items = []
+            entries = []
             missing = []
             for m in data.get("media", []):
                 fpath = m.get("path", "")
                 if not fpath or not os.path.exists(fpath):
                     missing.append(m.get("name") or fpath or m.get("id", "unknown"))
                     continue
-                try:
-                    reg = self._register_media(fpath, m.get("kind", "video"), forced_id=m.get("id"))
-                    media_items.append(reg)
-                except Exception as e:
-                    missing.append(f"{m.get('name', fpath)} ({e})")
+                entries.append((fpath, m.get("kind", "video"), m.get("id")))
+            media_items, errs = self._register_many(entries)
+            missing.extend(errs)
             return {"ok": True, "path": proj_path, "fileName": Path(proj_path).name, "project": data, "media": media_items, "missing": missing}
+        except Exception as e:
+            return {"error": str(e)}
+
+    def open_project(self) -> dict:
+        try:
+            paths = self._open_dialog(("XCut Project (*.xcut;*.cutflow;*.json)", "All Files (*.*)"), multiple=False)
+            if not paths:
+                return {"cancelled": True}
+            return self._load_project_from_path(paths[0])
         except Exception as e:
             return {"error": str(e)}
 
     def pick_videos(self) -> dict:
         paths = self._open_dialog(("Video Files (*.mp4;*.mov;*.mkv;*.webm;*.avi)", "All Files (*.*)"), multiple=True)
-        items, errors = [], []
-        for p in paths:
-            try:
-                items.append(self._register_media(p, "video"))
-            except Exception as e:
-                errors.append(f"{Path(p).name}: {e}")
-        return {"items": items, "errors": errors}
+        return self._import_paths_with_kind(paths, "video")
 
     def pick_audio(self) -> dict:
         paths = self._open_dialog(("Audio Files (*.mp3;*.wav;*.m4a;*.flac)", "All Files (*.*)"), multiple=True)
-        items, errors = [], []
-        for p in paths:
-            try:
-                items.append(self._register_media(p, "audio"))
-            except Exception as e:
-                errors.append(f"{Path(p).name}: {e}")
+        return self._import_paths_with_kind(paths, "audio")
+
+    def _import_paths_with_kind(self, paths: list, kind: str) -> dict:
+        entries = [(p, kind, None) for p in (paths or []) if p and os.path.isfile(p)]
+        items, errors = self._register_many(entries)
         return {"items": items, "errors": errors}
 
     def import_dropped_files(self, paths: list, client_x=None, client_y=None) -> dict:
-        import urllib.parse
-        items, errors = [], []
+        entries, errors = [], []
         for raw_p in paths or []:
             if not raw_p:
                 continue
@@ -721,24 +1286,23 @@ class BridgeAPI:
             if ext in (".xcut", ".cutflow"):
                 errors.append(f"{Path(p).name}: Use Open in the top bar to load project files")
                 continue
-            try:
-                if ext in VIDEO_EXTS:
-                    kind = "video"
-                elif ext in AUDIO_EXTS:
-                    kind = "audio"
-                else:
+            if ext in VIDEO_EXTS:
+                entries.append((p, "video", None))
+            elif ext in AUDIO_EXTS:
+                entries.append((p, "audio", None))
+            else:
+                try:
                     meta = probe_media(p)
                     if meta.get("width", 0) > 0:
-                        kind = "video"
+                        entries.append((p, "video", None))
                     elif meta.get("hasAudio"):
-                        kind = "audio"
+                        entries.append((p, "audio", None))
                     else:
                         errors.append(f"{Path(p).name}: Unsupported media file")
-                        continue
-                items.append(self._register_media(p, kind))
-            except Exception as e:
-                errors.append(f"{Path(p).name}: {e}")
-        return {"items": items, "errors": errors, "clientX": client_x, "clientY": client_y}
+                except Exception as e:
+                    errors.append(f"{Path(p).name}: {e}")
+        items, reg_errors = self._register_many(entries)
+        return {"items": items, "errors": errors + reg_errors, "clientX": client_x, "clientY": client_y}
 
     def detect_beats(self, media_id: str) -> dict:
         with MEDIA_LOCK:
@@ -873,8 +1437,12 @@ class BridgeAPI:
 
     def open_folder(self, path: str) -> dict:
         try:
-            if path and os.path.exists(path) and os.name == "nt":
-                subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+            if path and os.path.exists(path):
+                if os.name == "nt":
+                    subprocess.Popen(["explorer", "/select,", os.path.normpath(path)])
+                else:
+                    folder = path if os.path.isdir(path) else (os.path.dirname(path) or ".")
+                    subprocess.Popen(["xdg-open", folder], start_new_session=True, close_fds=True)
             return {"ok": True}
         except Exception as e:
             return {"error": str(e)}
@@ -931,10 +1499,38 @@ class BridgeAPI:
             fade_out = float(proj.get("fadeOut", 0) or 0)
             duck_on = bool(proj.get("ducking", True))
 
-            clips = sorted(proj.get("clips", []), key=lambda x: float(x.get("tlStart", 0)))
-            texts = proj.get("texts", [])
-            bgms = proj.get("bgms", [])
-            voices = proj.get("voices", [])
+            tracks = proj.get("tracks") or {}
+            v_track_ids = [t.get("id") for t in (tracks.get("video") or []) if t.get("id")] or ["v1"]
+            t_track_order = {t.get("id"): idx for idx, t in enumerate(tracks.get("text") or []) if t.get("id")}
+            a_track_roles = {t.get("id"): t.get("role", "bgm") for t in (tracks.get("audio") or []) if t.get("id")}
+
+            all_clips = list(proj.get("clips", []))
+            base_tid = v_track_ids[0]
+            base_clips = sorted(
+                [c for c in all_clips if (c.get("trackId") or base_tid) == base_tid],
+                key=lambda x: float(x.get("tlStart", 0)),
+            )
+            overlay_clips = []
+            for layer_tid in v_track_ids[1:]:
+                layer_list = sorted(
+                    [c for c in all_clips if c.get("trackId") == layer_tid],
+                    key=lambda x: float(x.get("tlStart", 0)),
+                )
+                overlay_clips.extend(layer_list)
+
+            texts = sorted(
+                list(proj.get("texts", [])),
+                key=lambda t: (t_track_order.get(t.get("trackId"), 0), float(t.get("start", 0))),
+            )
+
+            if proj.get("audios") is not None:
+                bgms, voices = [], []
+                for a in proj.get("audios", []):
+                    role = a_track_roles.get(a.get("trackId"), a.get("role", "bgm"))
+                    (voices if role == "voice" else bgms).append(a)
+            else:
+                bgms = proj.get("bgms", [])
+                voices = proj.get("voices", [])
 
             ass_path = wdir / "overlays.ass"
             srt_path = Path(out_path).with_suffix(".srt")
@@ -944,14 +1540,26 @@ class BridgeAPI:
 
             cmd = ["ffmpeg", "-y", "-nostats", "-progress", "pipe:1"]
             input_idx = 0
-            clip_inputs, bgm_inputs, vo_inputs = [], [], []
-            for c in clips:
+            base_inputs, ov_inputs, bgm_inputs, vo_inputs = [], [], [], []
+            for c in base_clips:
                 with MEDIA_LOCK:
                     info = MEDIA_FILES.get(c["mediaId"])
                 if not info:
                     raise RuntimeError(f"Missing media {c['mediaId']}")
+                if self._hw_decode:
+                    cmd += ["-hwaccel", "auto"]
                 cmd += ["-i", info["path"]]
-                clip_inputs.append((input_idx, c, info))
+                base_inputs.append((input_idx, c, info))
+                input_idx += 1
+            for c in overlay_clips:
+                with MEDIA_LOCK:
+                    info = MEDIA_FILES.get(c["mediaId"])
+                if not info:
+                    raise RuntimeError(f"Missing media {c['mediaId']}")
+                if self._hw_decode:
+                    cmd += ["-hwaccel", "auto"]
+                cmd += ["-i", info["path"]]
+                ov_inputs.append((input_idx, c, info))
                 input_idx += 1
             for a in bgms:
                 with MEDIA_LOCK:
@@ -970,7 +1578,7 @@ class BridgeAPI:
 
             fc = []
             prepared = []
-            for i, (inp_i, c, info) in enumerate(clip_inputs):
+            for i, (inp_i, c, info) in enumerate(base_inputs):
                 st = max(0.0, float(c.get("start", 0)))
                 en = min(float(info["duration"]), float(c.get("end", info["duration"])))
                 sp = max(0.25, min(4.0, float(c.get("speed", 1.0))))
@@ -1042,7 +1650,7 @@ class BridgeAPI:
 
                 prepared.append({"idx": i, "tlStart": tl_st, "dur": out_dur, "clip": c})
 
-            # Assemble Timeline with Free Gaps (black + silence) & Per-Gap Transitions
+            # Assemble Base Video Layer with Free Gaps & Per-Gap Transitions
             v_curr, a_curr, total_dur = None, None, 0.0
             step_n = 0
 
@@ -1084,6 +1692,71 @@ class BridgeAPI:
                         v_curr, a_curr = f"[xv{step_n}]", f"[xa{step_n}]"
                         total_dur = total_dur + item["dur"] - td
 
+            # Ensure base timeline covers upper video layers / audio / text if base has fewer/no clips
+            max_ov_end = 0.0
+            for _, oc, oinfo in ov_inputs:
+                ost = max(0.0, float(oc.get("start", 0)))
+                oen = min(float(oinfo["duration"]), float(oc.get("end", oinfo["duration"])))
+                osp = max(0.25, min(4.0, float(oc.get("speed", 1.0))))
+                max_ov_end = max(max_ov_end, max(0.0, float(oc.get("tlStart", 0))) + max(0.2, (oen - ost) / osp))
+            if v_curr is None:
+                total_dur = max(0.5, max_ov_end)
+                fc.append(f"color=c=black:s={W}x{H}:r={fps}:d={total_dur:.3f},fps={fps},setsar=1,format=yuv420p,settb=AVTB[vbase_e]")
+                fc.append(f"anullsrc=r=48000:cl=stereo:d={total_dur:.3f}[abase_e]")
+                v_curr, a_curr = "[vbase_e]", "[abase_e]"
+            elif max_ov_end > total_dur + 0.06:
+                tail = max_ov_end - total_dur
+                fc.append(f"color=c=black:s={W}x{H}:r={fps}:d={tail:.3f},fps={fps},setsar=1,format=yuv420p,settb=AVTB[vtail]")
+                fc.append(f"anullsrc=r=48000:cl=stereo:d={tail:.3f}[atail]")
+                v_curr, a_curr = concat_two(v_curr, a_curr, "[vtail]", "[atail]", "tail")
+                total_dur += tail
+
+            # Composite Upper Video Layers (V2, V3, ...) with PiP scale/pos/opacity
+            ov_audio_parts = []
+            for k, (inp_i, c, info) in enumerate(ov_inputs):
+                st = max(0.0, float(c.get("start", 0)))
+                en = min(float(info["duration"]), float(c.get("end", info["duration"])))
+                sp = max(0.25, min(4.0, float(c.get("speed", 1.0))))
+                vol = max(0.0, min(2.0, float(c.get("volume", 1.0))))
+                out_dur = max(0.2, (en - st) / sp)
+                tl_st = max(0.0, float(c.get("tlStart", 0)))
+                tl_end = tl_st + out_dur
+
+                sc = max(0.1, min(3.0, float(c.get("scale", 1.0) or 1.0)))
+                px = float(c.get("posX", 0.0) or 0.0)
+                py = float(c.get("posY", 0.0) or 0.0)
+                opacity = max(0.05, min(1.0, float(c.get("opacity", 1.0) if c.get("opacity") is not None else 1.0)))
+                sw = max(2, (int(round(W * sc)) // 2) * 2)
+                sh = max(2, (int(round(H * sc)) // 2) * 2)
+                ox = int(round((W - sw) / 2.0 + (px / 100.0) * W))
+                oy = int(round((H - sh) / 2.0 + (py / 100.0) * H))
+
+                ov_chain = [f"trim=start={st:.3f}:end={en:.3f}", f"setpts=(PTS-STARTPTS)/{sp:.4f}", f"fps={fps}", "setsar=1"]
+                ov_chain.append(f"scale={sw}:{sh}:force_original_aspect_ratio=decrease")
+                if c.get("flipH"):
+                    ov_chain.append("hflip")
+                rot = int(c.get("rotate", 0) or 0) % 360
+                if rot == 90:
+                    ov_chain.append("transpose=1")
+                elif rot == 180:
+                    ov_chain.append("hflip,vflip")
+                elif rot == 270:
+                    ov_chain.append("transpose=2")
+                ov_chain.extend(build_ffmpeg_clip_fx(c, sw, sh))
+                if opacity < 0.99:
+                    ov_chain.append(f"format=yuva420p,colorchannelmixer=aa={opacity:.2f}")
+                else:
+                    ov_chain.append("format=yuv420p")
+                ov_chain.append(f"setpts=PTS+{tl_st:.3f}/TB,settb=AVTB")
+                fc.append(f"[{inp_i}:v]{','.join(ov_chain)}[ov{k}]")
+                fc.append(f"{v_curr}[ov{k}]overlay=x={ox}:y={oy}:enable='between(t,{tl_st:.3f},{tl_end:.3f})':eof_action=pass,fps={fps},setsar=1,format=yuv420p,settb=AVTB[ovm{k}]")
+                v_curr = f"[ovm{k}]"
+
+                if info["hasAudio"] and vol > 0.005:
+                    delay_ms = int(round(tl_st * 1000))
+                    fc.append(f"[{inp_i}:a]atrim=start={st:.3f}:end={en:.3f},asetpts=PTS-STARTPTS,{build_atempo_chain(sp)},volume={vol:.2f},aresample=48000,aformat=channel_layouts=stereo,adelay={delay_ms}|{delay_ms},apad=whole_dur={total_dur:.3f},atrim=0:{total_dur:.3f}[ova{k}]")
+                    ov_audio_parts.append(f"[ova{k}]")
+
             # Global Fades
             fi, fo = min(fade_in, total_dur * 0.45), min(fade_out, total_dur * 0.45)
             vf, af = [], []
@@ -1102,8 +1775,8 @@ class BridgeAPI:
                 fc.append(f"{v_curr}ass=overlays.ass[vout]")
                 v_curr = "[vout]"
 
-            # Audio Mixing (Bed + BGM + Voiceover Auto-Ducking)
-            bed_parts = [a_curr]
+            # Audio Mixing (Base + Overlay Clip Audio + BGM + Voiceover Auto-Ducking)
+            bed_parts = [a_curr] + ov_audio_parts
             for j, (inp_i, a, info) in enumerate(bgm_inputs):
                 ast, aen = max(0.0, float(a.get("srcStart", 0))), min(float(info["duration"]), float(a.get("srcEnd", info["duration"])))
                 delay_ms = int(round(max(0.0, float(a.get("tlStart", 0))) * 1000))
@@ -1293,7 +1966,7 @@ def main():
                         ]
                         if not paths:
                             if files:
-                                err_res = {"items": [], "errors": ["Could not read dropped file path from Windows Explorer. Try + Import."]}
+                                err_res = {"items": [], "errors": ["Could not read dropped file path from file manager. Try + Import."]}
                                 win.evaluate_js(f"window.__onExternalDrop && window.__onExternalDrop({json.dumps(err_res)})")
                             return
                         res = api.import_dropped_files(paths, ev.get("clientX"), ev.get("clientY"))
@@ -1313,8 +1986,10 @@ def main():
         win.events.loaded += _bind_dnd
 
     try:
-        webview.start(debug=False, icon=str(ICON_PATH) if ICON_PATH.exists() else None)
+        win_icon = ICON_PATH if os.name == "nt" else LOGO_PATH
+        webview.start(debug=False, icon=str(win_icon) if win_icon.exists() else None)
     finally:
+        api._rpc.shutdown()
         server.shutdown()
         shutil.rmtree(TEMP_DIR, ignore_errors=True)
 

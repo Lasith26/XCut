@@ -24,11 +24,16 @@ config.json
 *.cutflow
 New Text Document.txt
 
-# Build & Installer artifacts (upload XCut-Setup.exe to GitHub Releases instead)
+# Build & Installer artifacts (upload XCut-Setup.exe / Linux tarball to GitHub Releases instead)
 build/
 dist/
 installer_out/
+pkg/
+src/
 *.exe
+*.tar.gz
+*.pkg.tar.zst
+*.AppImage
 
 # OS / Editor
 .DS_Store

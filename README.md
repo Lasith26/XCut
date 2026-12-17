@@ -30,6 +30,29 @@ build_installer.bat
 ```
 Output installer: `installer_out\XCut-Setup.exe` (upload this file to **GitHub Releases**).
 
+## Linux / CachyOS (Arch Linux) Setup
+1. Clone or open this folder on CachyOS and run:
+   ```bash
+   chmod +x setup_cachyos.sh run_xcut_linux.sh build_linux.sh
+   ./setup_cachyos.sh
+   ```
+   This installs `ffmpeg`, `gtk3`, `webkit2gtk-4.1`, `python-gobject`, sets up `venv`, and adds **XCut** to your application menu.
+2. Launch XCut from your CachyOS application launcher or run:
+   ```bash
+   ./run_xcut_linux.sh
+   ```
+
+### Build Native CachyOS Package or Standalone Linux Archive
+- **Arch / CachyOS native package (`makepkg`)**:
+  ```bash
+  makepkg -si
+  ```
+- **Standalone Linux release archive (`XCut-Linux-x86_64.tar.gz`)**:
+  ```bash
+  ./build_linux.sh
+  ```
+  Upload `installer_out/XCut-Linux-x86_64.tar.gz` to **GitHub Releases** alongside `XCut-Setup.exe`.
+
 ## License
 MIT License — see [LICENSE](LICENSE).
 
