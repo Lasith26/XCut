@@ -114,7 +114,7 @@ jobs:
             useradd -m builder
             cp -a /work /home/builder/xcut
             chown -R builder:builder /home/builder/xcut
-            su - builder -c "cd /home/builder/xcut && makepkg -f --noconfirm"
+            su - builder -c "cd /home/builder/xcut && makepkg -f -d --noconfirm"
             cp /home/builder/xcut/*.pkg.tar.zst /work/installer_out/
           '
 
