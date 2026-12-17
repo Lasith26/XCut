@@ -62,10 +62,15 @@
   .media-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .mcard { background: var(--bg2); border: 1.5px solid var(--bd); border-radius: 7px; overflow: hidden; cursor: pointer; position: relative; transition: border-color 0.1s; }
   .mcard:hover { border-color: var(--teal); }
+  .mcard.in-tl { border-color: #22c55e; box-shadow: inset 0 0 0 1px rgba(34,197,94,0.28); }
+  .mcard.in-tl img { filter: brightness(0.92); }
   .mcard.msel, .acard.msel { border-color: var(--yel); background: rgba(255, 232, 0, 0.08); box-shadow: 0 0 0 1px rgba(255,232,0,0.35); }
   .mcard img { width: 100%; height: 66px; object-fit: cover; display: block; background: #000; }
   .mcard .mname { padding: 4px 6px; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mcard .mdur { position: absolute; right: 4px; bottom: 23px; background: rgba(0,0,0,0.75); padding: 1px 4px; border-radius: 4px; font-size: 9px; font-family: Consolas, monospace; }
+  .mcard .min-tl { position: absolute; left: 4px; bottom: 23px; background: rgba(21, 128, 61, 0.94); color: #eafff2; border: 1px solid #4ade80; padding: 1px 5px; border-radius: 4px; font-size: 8.5px; font-weight: 800; letter-spacing: 0.3px; pointer-events: none; }
+  .acard.in-tl { border-color: #22c55e; background: rgba(22, 101, 52, 0.16); }
+  .acard .min-tl { background: rgba(21, 128, 61, 0.9); color: #eafff2; border: 1px solid #4ade80; padding: 1px 5px; border-radius: 4px; font-size: 8.5px; font-weight: 800; }
   .mcard .madd { position: absolute; right: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--teal); color: #051818; font-weight: 900; padding: 0; font-size: 14px; display: grid; place-items: center; }
   .mcard .mdel { position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: rgba(229,72,77,0.92); color: #fff; font-weight: 800; padding: 0; font-size: 11px; display: none; place-items: center; line-height: 1; }
   .mcard:hover .mdel, .mcard.msel .mdel { display: grid; }
@@ -92,6 +97,7 @@
   .ov-vid-box { position: absolute; inset: 0; transform-origin: center center; pointer-events: auto; cursor: grab; will-change: transform; }
   .ov-vid-box video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   #bgVideo { object-fit: cover; filter: blur(22px) brightness(0.75); transform: scale(1.12); display: none; }
+  #bgImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(18px) brightness(0.75); transform: scale(1.1); display: none; pointer-events: none; }
   #topVideo { top: 0; height: 50%; object-fit: cover; display: none; transform: scale(1.55); transform-origin: center; }
   #mainVideo { object-fit: contain; }
   .stage-overlay { position: absolute; inset: 0; pointer-events: none; }
@@ -186,28 +192,36 @@
   .chk input { width: auto; accent-color: var(--teal); }
   .sec-h { font-size: 10px; font-weight: 700; color: var(--teal); text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px; }
 
-  /* Bottom CapCut Timeline */
-  .timeline-pane { height: 278px; min-height: 225px; background: var(--bg1); display: flex; flex-direction: column; flex-shrink: 0; }
+  /* Bottom DaVinci-Style Timeline */
+  .tl-splitter { height: 5px; background: #18181f; border-top: 1px solid var(--bd); border-bottom: 1px solid #09090c; cursor: ns-resize; flex-shrink: 0; transition: background 0.15s; }
+  .tl-splitter:hover, .tl-splitter.active { background: var(--teal); }
+  .timeline-pane { --vh: 72px; --ah: 56px; --th: 38px; height: 296px; min-height: 190px; background: var(--bg1); display: flex; flex-direction: column; flex-shrink: 0; }
   .tl-bar { height: 38px; background: var(--bg1); border-bottom: 1px solid var(--bd); display: flex; align-items: center; padding: 0 8px; gap: 4px; flex-shrink: 0; overflow-x: auto; }
   .tl-bar button { padding: 4px 8px; font-size: 11px; background: transparent; border: 1px solid transparent; white-space: nowrap; }
   .tl-bar button:hover { background: var(--bg3); }
   .tl-bar button.active { background: rgba(0,194,184,0.18); color: var(--teal); border-color: rgba(0,194,184,0.45); font-weight: 600; }
   .tl-bar .sep { width: 1px; height: 18px; background: var(--bd); margin: 0 3px; flex-shrink: 0; }
+  .tl-size-grp { display: flex; align-items: center; gap: 4px; font-size: 10px; color: var(--mut); white-space: nowrap; }
+  .tl-size-grp input[type="range"] { width: 54px; padding: 0; accent-color: var(--teal); background: transparent; border: none; }
 
-  .tl-body { flex: 1; display: flex; overflow-y: auto; overflow-x: hidden; align-items: stretch; position: relative; background: #121216; }
-  .tl-headers { width: 96px; background: var(--bg0); border-right: 1px solid var(--bd); flex-shrink: 0; display: flex; flex-direction: column; min-height: 100%; }
+  .tl-body { flex: 1; display: flex; overflow-y: auto; overflow-x: hidden; align-items: stretch; position: relative; background: #141418; }
+  .tl-headers { width: 116px; background: #1b1b22; border-right: 1px solid var(--bd); flex-shrink: 0; display: flex; flex-direction: column; min-height: 100%; }
   .tl-rh { height: 26px; border-bottom: 1px solid var(--bd); display: flex; align-items: center; justify-content: space-between; padding: 0 6px; font-size: 9px; color: var(--mut); background: var(--bg0); position: sticky; top: 0; z-index: 16; }
-  .tl-th { height: 42px; border-bottom: 1px solid var(--bd); display: flex; align-items: center; justify-content: space-between; padding: 0 5px; gap: 3px; font-size: 10px; font-weight: 600; color: var(--mut); flex-shrink: 0; }
-  .tl-th.video { height: 60px; color: var(--teal); }
-  .tl-th.text { color: #c4b5fd; }
-  .tl-th.voice { color: #86efac; }
-  .tl-th.bgm { color: #93c5fd; }
+  .tl-th { position: relative; height: var(--th); border-bottom: 1px solid #262632; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; gap: 4px; font-size: 10px; font-weight: 600; color: var(--mut); flex-shrink: 0; }
+  .tl-th.video { height: var(--vh); color: #8ec8ff; }
+  .tl-th.text { height: var(--th); color: #c4b5fd; }
+  .tl-th.voice { height: var(--ah); color: #7ae5aa; }
+  .tl-th.bgm { height: var(--ah); color: #7ae5aa; }
+  .tl-th-info { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+  .tl-th-sub { font-size: 8.5px; color: var(--mut); font-weight: 500; }
+  .tl-th-resize { position: absolute; left: 0; right: 0; bottom: -2px; height: 5px; cursor: ns-resize; z-index: 4; }
+  .tl-th-resize:hover { background: rgba(0,194,184,0.55); }
   .tl-th-acts { display: flex; gap: 2px; align-items: center; }
   .tl-th button.lbtn { width: 17px; height: 17px; padding: 0; border-radius: 4px; font-size: 11px; font-weight: 800; line-height: 1; background: var(--bg2); color: var(--txt); display: grid; place-items: center; border: 1px solid var(--bd); }
   .tl-th button.lbtn:hover { background: var(--teal); color: #051616; border-color: var(--teal); }
   .tl-th button.lbtn.del:hover { background: var(--red); color: #fff; border-color: var(--red); }
 
-  .tl-scroll { flex: 1; overflow-x: auto; overflow-y: hidden; position: relative; background: #121216; min-height: 100%; }
+  .tl-scroll { flex: 1; overflow-x: auto; overflow-y: hidden; position: relative; background: #141418; min-height: 100%; }
   .tl-scroll.blade-mode .clip { cursor: crosshair !important; }
   .tl-inner { position: relative; min-width: 100%; min-height: 100%; }
   .tl-ruler { height: 26px; background: var(--bg0); border-bottom: 1px solid var(--bd); position: sticky; top: 0; z-index: 14; cursor: pointer; }
@@ -215,30 +229,70 @@
   .tick.major { height: 14px; background: #5a5a70; }
   .tick-lbl { position: absolute; top: 2px; font-size: 9px; color: var(--mut); font-family: Consolas, monospace; transform: translateX(3px); pointer-events: none; }
   .beat-dot { position: absolute; bottom: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--yel); transform: translateX(-50%); pointer-events: none; }
-  .marker-pin { position: absolute; top: 0; width: 10px; height: 14px; transform: translateX(-50%); background: var(--teal); clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); cursor: pointer; z-index: 8; }
+  .marker-pin {
+    position: absolute; top: 0; width: 14px; height: 22px; transform: translateX(-50%);
+    cursor: pointer; z-index: 18; display: flex; align-items: flex-start; justify-content: center;
+  }
+  .marker-pin::before {
+    content: ''; width: 10px; height: 15px; background: var(--teal);
+    clip-path: polygon(0 0, 100% 0, 100% 62%, 50% 100%, 0 62%);
+    box-shadow: 0 0 6px rgba(0,229,217,0.45);
+  }
+  .marker-pin:hover::before { background: #5efaf1; }
+  .marker-pin .mk-x {
+    position: absolute; top: 1px; right: -11px; width: 13px; height: 13px; border-radius: 50%;
+    background: var(--red); color: #fff; font-size: 9px; font-weight: 900; line-height: 13px;
+    text-align: center; display: none; box-shadow: 0 1px 4px rgba(0,0,0,0.7);
+  }
+  .marker-pin:hover .mk-x { display: block; }
 
-  .lane { position: relative; border-bottom: 1px solid #20202a; }
-  .lane.text { height: 42px; }
-  .lane.video { height: 60px; }
-  .lane.voice { height: 42px; }
-  .lane.bgm { height: 42px; }
+  .lane { position: relative; border-bottom: 1px solid #22222d; }
+  .lane.text { height: var(--th); }
+  .lane.video { height: var(--vh); }
+  .lane.voice { height: var(--ah); }
+  .lane.bgm { height: var(--ah); }
 
   .clip {
-    position: absolute; top: 4px; bottom: 4px; border-radius: 6px; overflow: hidden;
-    display: flex; align-items: center; cursor: grab; border: 2px solid transparent;
+    position: absolute; top: 2px; bottom: 2px; border-radius: 2px; overflow: hidden;
+    display: flex; align-items: center; cursor: grab; border: 1px solid rgba(255,255,255,0.16);
     contain: layout style; will-change: left, width;
   }
   .clip:active { cursor: grabbing; }
-  .clip.selected { border-color: var(--teal); box-shadow: 0 0 0 1px rgba(0,194,184,0.45); z-index: 3; }
-  .clip.video { background: #1e2d38; }
-  .clip.video .cthumb { position: absolute; inset: 0; background-size: auto 100%; background-repeat: repeat-x; opacity: 0.48; pointer-events: none; }
-  .clip.text { background: #4c2d8a; border-color: #6d46bd; }
+  .clip.selected { border-color: #ff4f4f; box-shadow: 0 0 0 1px #ff4f4f; z-index: 4; }
+  .clip.linked-active { border-color: #ff7e7e; box-shadow: inset 0 0 0 1px rgba(255,126,126,0.55); }
+  .clip.video { background: #132231; border-color: #3f7db5; display: block; }
+  .clip.video .cthumb-strip {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 18px;
+    display: flex; overflow: hidden; background: #0a0f14; pointer-events: none;
+  }
+  .clip.video .cthumb-strip .ftile {
+    height: 100%; flex: 1 0 auto; background-repeat: no-repeat;
+    border-right: 1px solid rgba(0,0,0,0.45);
+  }
+  .clip.video .cthumb-strip .ftile:last-child { border-right: none; }
+  .clip.video .clbl {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 18px; line-height: 18px;
+    background: #336fa6; border-top: 1px solid rgba(255,255,255,0.22); color: #f4f9ff;
+    padding: 0 8px; font-size: 10px; font-weight: 600; z-index: 2;
+  }
+  .clip.video.selected .clbl { background: #3f84c4; }
+  .clip.text { background: #4c2d8a; border-color: #6d46bd; border-radius: 3px; }
   .clip.text.hook { background: #736200; border-color: #b59d00; }
-  .clip.voice { background: #164e2e; }
-  .clip.bgm { background: #193c66; }
-  .clip .clbl { position: relative; z-index: 1; padding: 0 10px; font-size: 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #000; pointer-events: none; }
-  .clip .cbadge { position: absolute; right: 9px; top: 3px; background: rgba(0,0,0,0.68); padding: 1px 4px; border-radius: 3px; font-size: 9px; z-index: 2; pointer-events: none; }
-  .wave-svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.52; pointer-events: none; }
+  .clip.voice, .clip.bgm { background: #296b47; border-color: #3a8f60; display: block; }
+  .clip.bgm { background: #225e50; border-color: #2f826e; }
+  .clip.voice .clbl, .clip.bgm .clbl {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 17px; line-height: 17px;
+    background: #235c3d; border-top: 1px solid rgba(255,255,255,0.18); color: #ecfff5;
+    padding: 0 8px; font-size: 9.5px; font-weight: 600; z-index: 2;
+  }
+  .clip.bgm .clbl { background: #1d5044; }
+  .clip .clbl { position: relative; z-index: 1; padding: 0 10px; font-size: 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,0.85); pointer-events: none; }
+  .clip .cbadge { position: absolute; right: 10px; top: 3px; background: rgba(0,0,0,0.75); padding: 1px 4px; border-radius: 2px; font-size: 9px; z-index: 3; pointer-events: none; }
+  .wave-cvs { position: absolute; top: 1px; height: calc(100% - 18px); pointer-events: none; display: block; z-index: 1; }
+  .clip-vresize { position: absolute; left: 10px; right: 10px; bottom: 0; height: 6px; cursor: ns-resize; z-index: 6; }
+  .clip-vresize:hover { background: rgba(0, 229, 217, 0.45); }
+  .lane-vresize { position: absolute; left: 0; right: 0; bottom: -2px; height: 5px; cursor: ns-resize; z-index: 5; }
+  .lane-vresize:hover { background: rgba(0, 229, 217, 0.35); }
   .autosave-bar { display: none; align-items: center; justify-content: center; gap: 10px; background: #132828; border-bottom: 1px solid var(--teal); padding: 5px 12px; font-size: 11px; flex-shrink: 0; }
   .update-bar { display: none; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(90deg, #12292d, #1f1b38); border-bottom: 1px solid var(--teal); padding: 5px 12px; font-size: 11px; flex-shrink: 0; }
   .rpc-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #666; margin-right: 4px; vertical-align: middle; }
@@ -248,10 +302,11 @@
   .upd-dot.has { display: inline-block; }
   .upd-notes { background: var(--bg0); border: 1px solid var(--bd); border-radius: 6px; padding: 9px 10px; font-size: 11px; color: var(--txt); max-height: 150px; overflow-y: auto; white-space: pre-wrap; line-height: 1.45; }
 
-  .handle { position: absolute; top: 0; bottom: 0; width: 7px; background: rgba(255,255,255,0.2); cursor: ew-resize; z-index: 4; }
-  .handle:hover, .clip.selected .handle { background: var(--teal); }
-  .handle.l { left: 0; border-radius: 4px 0 0 4px; }
-  .handle.r { right: 0; border-radius: 0 4px 4px 0; }
+  .handle { position: absolute; top: 0; bottom: 0; width: 10px; background: transparent; cursor: ew-resize; z-index: 5; transition: background 0.1s; }
+  .handle:hover, .clip.selected .handle:hover { background: rgba(0, 229, 217, 0.72); }
+  .clip.selected .handle { background: rgba(255, 79, 79, 0.32); }
+  .handle.l { left: 0; }
+  .handle.r { right: 0; }
 
   .trans-seam {
     position: absolute; top: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%);
@@ -327,10 +382,11 @@
     </div>
     <input id="projName" class="proj-name" value="XCut_TationX_4K" title="Project name" onchange="scheduleAutosave(true);syncDiscordPresence()">
     <span id="gpuBadge" class="badge">Checking GPU...</span>
+    <span id="liteBadge" class="badge" style="cursor:pointer;" onclick="toggleLiteMode()" title="Potato PC Performance Mode: lightweight preview &amp; fast timeline rendering">⚡ Lite: OFF</span>
     <span id="autosaveBadge" class="badge" style="cursor:pointer;" onclick="toggleAutosave()" title="Toggle Auto-Save (every 15s + on edits)">AutoSave: ON</span>
     <span id="projStatus" class="badge" style="display:none"></span>
     <div class="spacer"></div>
-    <button id="updBtn" onclick="openUpdateModal()" title="Check for Updates &amp; View GitHub Releases"><span class="upd-dot" id="updDot"></span><span id="updBtnLbl">v1.0.1</span></button>
+    <button id="updBtn" onclick="openUpdateModal()" title="Check for Updates &amp; View GitHub Releases"><span class="upd-dot" id="updDot"></span><span id="updBtnLbl">v1.0.2</span></button>
     <button id="rpcBtn" onclick="openDiscordModal()" title="Configure Discord Rich Presence"><span class="rpc-dot" id="rpcDot"></span>Discord</button>
     <button onclick="openProjectFile()" title="Open Project (Ctrl+O)">📂 Open</button>
     <button onclick="saveProjectFile(false)" title="Save Project (Ctrl+S)">💾 Save</button>
@@ -376,8 +432,9 @@
       <div class="stage-wrap" id="stageWrap">
         <div class="stage" id="stage">
           <div class="vid-box" id="vidBox">
-            <video id="bgVideo" muted playsinline preload="auto"></video>
-            <video id="topVideo" muted playsinline preload="auto"></video>
+            <img id="bgImg" alt="">
+            <video id="bgVideo" muted playsinline preload="metadata"></video>
+            <video id="topVideo" muted playsinline preload="metadata"></video>
             <video id="mainVideo" playsinline preload="auto"></video>
           </div>
           <div class="ov-vid-layer" id="overlayVidLayer"></div>
@@ -414,8 +471,9 @@
     </div>
   </div>
 
-  <!-- BOTTOM CAPCUT-STYLE TIMELINE -->
-  <div class="timeline-pane">
+  <!-- BOTTOM DAVINCI-STYLE TIMELINE -->
+  <div class="tl-splitter" id="tlSplitter" title="Drag up or down to resize Timeline panel"></div>
+  <div class="timeline-pane" id="timelinePane">
     <div class="tl-bar">
       <button id="toolSelect" class="active" onclick="setTool('select')" title="Select & Drag Tool (A)">↖ Select</button>
       <button id="toolSplit" onclick="setTool('split')" title="Blade / Razor Split Tool — click anywhere on clip (B)">✂ Blade</button>
@@ -427,25 +485,29 @@
       <button onclick="trimLeftToPlayhead()" title="Delete Left of Playhead (Q)">|[ Trim L</button>
       <button onclick="trimRightToPlayhead()" title="Delete Right of Playhead (W)">]| Trim R</button>
       <button onclick="deleteSelected()" title="Delete Selected (Del)">🗑</button>
-      <button onclick="addMarker()" title="Add Marker at Playhead (M)">🔖</button>
+      <button onclick="addMarker()" title="Add/Toggle Marker at Playhead (M)">🔖</button>
+      <button onclick="removeMarkerNearPlayhead(event)" title="Remove Marker at Playhead (Shift+Click to clear all markers)">🔖×</button>
       <span class="sep"></span>
       <button onclick="toggleMirror()" title="Mirror / Flip Selected Clip (H)">◫ Mirror</button>
       <button onclick="rotateSelected90()" title="Rotate 90° (R)">⟳ 90°</button>
       <button onclick="copySelected()" title="Copy (Ctrl+C)">Copy</button>
       <button onclick="pasteClipboard()" title="Paste (Ctrl+V)">Paste</button>
       <span class="sep"></span>
+      <button id="linkBtn" class="active" onclick="toggleLinkClips()" title="Link Video &amp; Audio Clips together (Alt+Drag/Del edits independently)">🔗 Link: ON</button>
       <button id="snapBtn" class="active" onclick="toggleSnap()" title="Snap playhead & clips to edges, cuts, markers, beats (N)">🧲 Snap: ON</button>
-      <button id="magBtn" onclick="toggleMagnetic()" title="Auto-close gaps between video clips">🔗 Auto-Gap: OFF</button>
+      <button id="magBtn" onclick="toggleMagnetic()" title="Auto-close gaps between video clips">⇄ Auto-Gap: OFF</button>
       <button onclick="syncClipsToBeats()" title="Sync clips to detected song beats">♫ Beat Sync</button>
       <span class="sep"></span>
       <button onclick="addLayer('video')" title="Add Video Layer">+V</button>
       <button onclick="addLayer('audio')" title="Add Audio Layer">+A</button>
       <button onclick="addLayer('text')" title="Add Text Layer">+T</button>
       <div class="spacer"></div>
-      <button onclick="zoomBy(0.65)" title="Zoom Out (Ctrl + Wheel Down)">−</button>
-      <input type="range" id="zoomSlider" min="0" max="100" step="0.5" value="83.7" style="width:110px;padding:0;accent-color:var(--teal);" title="Timeline Zoom (Ctrl + Wheel)" oninput="setZoomFromSlider(this.value)">
-      <button onclick="zoomBy(1.5)" title="Zoom In (Ctrl + Wheel Up)">+</button>
-      <button onclick="fitTimeline()" title="Fit whole project to timeline">Fit</button>
+      <div class="tl-size-grp" title="Timeline Zoom / Clip Width (Ctrl + Wheel)">
+        <button onclick="zoomBy(0.65)" title="Zoom Out (Ctrl + Wheel Down)">−</button>
+        <input type="range" id="zoomSlider" min="0" max="100" step="0.5" value="80" style="width:110px;" oninput="setZoomFromSlider(this.value)">
+        <button onclick="zoomBy(1.5)" title="Zoom In (Ctrl + Wheel Up)">+</button>
+        <button onclick="fitTimeline()" title="Fit whole project to timeline">Fit</button>
+      </div>
     </div>
     <div class="tl-body" id="tlBody">
       <div class="tl-headers" id="tlHeaders"></div>
@@ -492,12 +554,12 @@
   <div class="modal" style="width:480px;">
     <div class="row" style="justify-content:space-between;">
       <h3 style="font-size:15px;">XCut Updates &amp; Releases</h3>
-      <span class="badge" id="updModalBadge">v1.0.1</span>
+      <span class="badge" id="updModalBadge">v1.0.2</span>
     </div>
     <div class="row" style="justify-content:space-between;background:var(--bg0);padding:8px 10px;border-radius:6px;border:1px solid var(--bd);">
       <div>
         <div style="font-size:10px;color:var(--mut);">Installed Version</div>
-        <div id="updCurVer" style="font-weight:700;font-size:13px;">v1.0.1</div>
+        <div id="updCurVer" style="font-weight:700;font-size:13px;">v1.0.2</div>
       </div>
       <div style="text-align:right;">
         <div style="font-size:10px;color:var(--mut);">Latest GitHub Release</div>
@@ -723,8 +785,11 @@ const S = {
   bpm: 0,
   tool: 'select', // 'select' | 'split'
   snapOn: true,
+  linkClips: true,
   magnetic: false,
   zoom: 65,
+  vidTrackH: 72,
+  audTrackH: 56,
   playhead: 0,
   playing: false,
   muted: false,
@@ -746,13 +811,14 @@ const S = {
   nvenc: false,
   hevcNvenc: false,
   hwDecode: '',
-  version: '1.0.1',
+  liteMode: false,
+  version: '1.0.2',
   releasesUrl: 'https://github.com/Lasith26/XCut/releases',
   updateInfo: null,
 };
 
 const MIN_ZOOM = 0.08;
-const MAX_ZOOM = 240;
+const MAX_ZOOM = 480;
 const zoomFromSlider = (v) => MIN_ZOOM * Math.pow(MAX_ZOOM / MIN_ZOOM, Math.max(0, Math.min(100, Number(v))) / 100);
 const sliderFromZoom = (z) => 100 * Math.log(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z)) / MIN_ZOOM) / Math.log(MAX_ZOOM / MIN_ZOOM);
 
@@ -772,8 +838,72 @@ const getDefaultAudioTrackId = (role = 'bgm') => {
   return tr ? tr.id : 'a2';
 };
 const getBaseClips = () => S.clips.filter(c => (c.trackId || getBaseVideoTrackId()) === getBaseVideoTrackId());
-const getVoices = () => S.audios.filter(a => getAudioTrackRole(a.trackId) === 'voice');
-const getBgms = () => S.audios.filter(a => getAudioTrackRole(a.trackId) !== 'voice');
+const getVoices = () => S.audios.filter(a => !a.linkedClipId && getAudioTrackRole(a.trackId) === 'voice');
+const getBgms = () => S.audios.filter(a => a.linkedClipId || getAudioTrackRole(a.trackId) !== 'voice');
+const getLinkedAudio = (clipId) => S.audios.find(a => a.linkedClipId === clipId) || null;
+const hasLinkedAudio = (clipId) => S.audios.some(a => a.linkedClipId === clipId);
+const getLinkedVideo = (audioItem) => (audioItem && audioItem.linkedClipId) ? (S.clips.find(c => c.id === audioItem.linkedClipId) || null) : null;
+const audioDur = (a) => Math.max(0.2, ((a.srcEnd - a.srcStart) / Math.max(0.25, a.speed || 1)));
+
+function syncLinkedAudioFromVideo(c) {
+  const a = getLinkedAudio(c.id);
+  if (!a) return;
+  a.tlStart = c.tlStart;
+  a.srcStart = c.start;
+  a.srcEnd = c.end;
+  a.speed = c.speed || 1.0;
+  a.volume = c.volume ?? 1.0;
+}
+
+function syncLinkedVideoFromAudio(a) {
+  const c = getLinkedVideo(a);
+  if (!c) return;
+  c.tlStart = a.tlStart;
+  c.start = a.srcStart;
+  c.end = a.srcEnd;
+  if (a.speed) c.speed = a.speed;
+  if (a.volume !== undefined) c.volume = a.volume;
+}
+
+function findFreeAudioTrackForVideo(videoTrackId, startAt, dur) {
+  const vIdx = Math.max(0, S.tracks.video.findIndex(t => t.id === videoTrackId));
+  const overlaps = (tid) => S.audios.some(a =>
+    a.trackId === tid &&
+    startAt < (a.tlStart || 0) + audioDur(a) - 0.02 &&
+    startAt + dur > (a.tlStart || 0) + 0.02
+  );
+  if (S.tracks.audio[vIdx] && !overlaps(S.tracks.audio[vIdx].id)) {
+    return S.tracks.audio[vIdx].id;
+  }
+  const free = S.tracks.audio.find(t => !overlaps(t.id));
+  if (free) return free.id;
+  const n = S.tracks.audio.length + 1;
+  const id = uid('at');
+  S.tracks.audio.push({ id, name: `A${n} Audio`, role: 'voice' });
+  return id;
+}
+
+function toggleLinkClips() {
+  S.linkClips = !S.linkClips;
+  const b = document.getElementById('linkBtn');
+  if (b) {
+    b.textContent = S.linkClips ? '🔗 Link: ON' : '🔓 Link: OFF';
+    b.classList.toggle('active', S.linkClips);
+  }
+  renderTimeline();
+  toast(S.linkClips ? 'Linked Video & Audio selection ON' : 'Unlinked editing ON (video & audio move independently)');
+}
+
+function unlinkPair(clipId, audioId) {
+  pushUndo();
+  const a = audioId ? S.audios.find(x => x.id === audioId) : getLinkedAudio(clipId);
+  if (a) delete a.linkedClipId;
+  renderTimeline();
+  renderInspector();
+  syncPreviewFrame(true);
+  syncAudioTracks(true);
+  toast('Clip audio unlinked');
+}
 
 function addLayer(kind) {
   pushUndo();
@@ -803,7 +933,11 @@ function removeLayer(kind, trackId) {
   if (kind === 'audio' && list.length <= 1) return;
   pushUndo();
   S.tracks[kind] = list.filter(t => t.id !== trackId);
-  if (kind === 'video') S.clips = S.clips.filter(c => c.trackId !== trackId);
+  if (kind === 'video') {
+    const rmIds = new Set(S.clips.filter(c => c.trackId === trackId).map(c => c.id));
+    S.clips = S.clips.filter(c => c.trackId !== trackId);
+    S.audios = S.audios.filter(a => !rmIds.has(a.linkedClipId));
+  }
   else if (kind === 'text') S.texts = S.texts.filter(t => t.trackId !== trackId);
   else if (kind === 'audio') S.audios = S.audios.filter(a => a.trackId !== trackId);
   renderAll();
@@ -912,6 +1046,7 @@ function sortClips() {
     for (let i = 0; i < S.clips.length; i++) {
       if ((S.clips[i].trackId || baseId) !== baseId) continue;
       S.clips[i].tlStart = Number(cur.toFixed(3));
+      if (S.linkClips) syncLinkedAudioFromVideo(S.clips[i]);
       cur += clipDur(S.clips[i]);
     }
   }
@@ -940,6 +1075,7 @@ function resolveOverlap(movedClip) {
         for (let j = i; j < others.length; j++) {
           if ((others[j].tlStart || 0) < cursor - 0.005) {
             others[j].tlStart = Number(cursor.toFixed(3));
+            if (S.linkClips) syncLinkedAudioFromVideo(others[j]);
           }
           cursor = Math.max(cursor, clipEnd(others[j]));
         }
@@ -950,6 +1086,7 @@ function resolveOverlap(movedClip) {
     }
   }
   movedClip.tlStart = Math.max(0, Number(pos.toFixed(3)));
+  if (S.linkClips) syncLinkedAudioFromVideo(movedClip);
   sortClips();
 }
 
@@ -1041,17 +1178,151 @@ function snapTime(sec, excludeId = null, includePlayhead = true) {
   return best;
 }
 
-// ----------------- BACKGROUND WAVEFORM PUSH + AUTO-SAVE + DISCORD RPC -----------------
-window.__onMediaWaveform = (mid, wave) => {
+// ----------------- BACKGROUND WAVEFORM & FILMSTRIP PUSH + AUTO-SAVE + DISCORD RPC -----------------
+function decodeWaveB64(b64) {
+  try {
+    const bin = atob(b64);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8;
+  } catch (_) {
+    return null;
+  }
+}
+
+function getWaveSource(m) {
+  if (!m) return null;
+  if (!m.waveU8 && m.waveB64) m.waveU8 = decodeWaveB64(m.waveB64);
+  if (m.waveU8 && m.waveU8.length) return { arr: m.waveU8, isU8: true };
+  if (m.wave && m.wave.length) return { arr: m.wave, isU8: false };
+  return null;
+}
+
+const pendingMediaUpdates = new Map();
+
+function mergeMediaVisual(m, upd) {
+  if (!m || !upd) return false;
+  let changed = false;
+  if (upd.stripUrl && !m.stripUrl) {
+    m.stripUrl = upd.stripUrl;
+    m.stripCount = Number(upd.stripCount || 24);
+    changed = true;
+  }
+  if (upd.waveB64 && !m.waveB64) {
+    m.waveB64 = upd.waveB64;
+    m.waveU8 = decodeWaveB64(upd.waveB64);
+    changed = true;
+  }
+  if (Array.isArray(upd.wave) && (!m.wave || m.wave.length < upd.wave.length)) {
+    m.wave = upd.wave;
+    changed = true;
+  }
+  return changed;
+}
+
+function applyPendingMediaUpdates(items) {
+  let changed = false;
+  (items || []).forEach(m => {
+    const upd = pendingMediaUpdates.get(m.id);
+    if (upd) {
+      if (mergeMediaVisual(m, upd)) changed = true;
+      pendingMediaUpdates.delete(m.id);
+    }
+  });
+  return changed;
+}
+
+window.__onMediaWaveform = (mid, waveOrB64) => {
   const m = getMedia(mid);
-  if (!m || !Array.isArray(wave)) return;
-  m.wave = wave;
-  if (S.audios.some(a => a.mediaId === mid)) renderTimeline();
+  if (!m) {
+    const prev = pendingMediaUpdates.get(mid) || {};
+    if (typeof waveOrB64 === 'string') prev.waveB64 = waveOrB64;
+    else if (Array.isArray(waveOrB64)) prev.wave = waveOrB64;
+    pendingMediaUpdates.set(mid, prev);
+    return;
+  }
+  if (typeof waveOrB64 === 'string') {
+    m.waveB64 = waveOrB64;
+    m.waveU8 = decodeWaveB64(waveOrB64);
+  } else if (Array.isArray(waveOrB64)) {
+    m.wave = waveOrB64;
+    m.waveU8 = null;
+  } else {
+    return;
+  }
+  if (S.audios.some(a => a.mediaId === mid)) drawVisibleWaveforms();
+};
+
+function toggleLiteMode(forceState = null, silent = false) {
+  S.liteMode = forceState !== null ? Boolean(forceState) : !S.liteMode;
+  const lb = document.getElementById('liteBadge');
+  if (lb) {
+    lb.textContent = S.liteMode ? '⚡ Lite: ON' : '⚡ Lite: OFF';
+    lb.classList.toggle('gpu', S.liteMode);
+  }
+  syncPreviewFrame(true);
+  renderTimeline();
+  if (!silent) toast(S.liteMode ? 'Potato PC Lite Mode ON (low CPU/RAM preview)' : 'Full Preview Mode ON');
+}
+
+window.__onMediaFilmstrip = (mid, stripUrl, stripCount) => {
+  if (!stripUrl) return;
+  const m = getMedia(mid);
+  if (!m) {
+    const prev = pendingMediaUpdates.get(mid) || {};
+    prev.stripUrl = stripUrl;
+    prev.stripCount = Number(stripCount || 24);
+    pendingMediaUpdates.set(mid, prev);
+    return;
+  }
+  m.stripUrl = stripUrl;
+  m.stripCount = Number(stripCount || 24);
+  if (S.clips.some(c => c.mediaId === mid)) renderTimeline();
+};
+
+function setTrackHeights(vh, ah, rerender = true) {
+  const pane = document.getElementById('timelinePane');
+  if (vh !== null && vh !== undefined) {
+    S.vidTrackH = Math.max(40, Math.min(140, Math.round(vh)));
+    if (pane) pane.style.setProperty('--vh', `${S.vidTrackH}px`);
+  }
+  if (ah !== null && ah !== undefined) {
+    S.audTrackH = Math.max(36, Math.min(130, Math.round(ah)));
+    if (pane) pane.style.setProperty('--ah', `${S.audTrackH}px`);
+  }
+  if (rerender) renderTimeline();
+}
+
+function startTrackHeightResize(kind, ev) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const sy = ev.clientY;
+  const orig = kind === 'video' ? S.vidTrackH : S.audTrackH;
+  let raf = false;
+  const onMove = (mEv) => {
+    const dy = mEv.clientY - sy;
+    if (raf) return;
+    raf = true;
+    requestAnimationFrame(() => {
+      raf = false;
+      if (kind === 'video') setTrackHeights(orig + dy, null, false);
+      else setTrackHeights(null, orig + dy, false);
+      drawVisibleWaveforms();
+    });
+  };
+  bindPointerDrag(onMove, () => renderTimeline());
+}
+
+const fmtShort = (sec) => {
+  sec = Math.max(0, Math.round(sec || 0));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 };
 
 function buildProjectPayload() {
   return {
-    version: 3,
+    version: 4,
     name: document.getElementById('projName').value,
     ratio: S.ratio,
     framing: S.framing,
@@ -1059,8 +1330,11 @@ function buildProjectPayload() {
     fadeOut: S.fadeOut,
     ducking: document.getElementById('duckChk').checked,
     zoom: S.zoom,
+    vidTrackH: S.vidTrackH,
+    audTrackH: S.audTrackH,
     playhead: S.playhead,
     snapOn: S.snapOn,
+    linkClips: S.linkClips,
     magnetic: S.magnetic,
     tracks: S.tracks,
     media: S.media.map(m => ({ id: m.id, kind: m.kind, name: m.name, path: m.path })),
@@ -1175,8 +1449,33 @@ function syncDiscordPresence() {
 }
 
 // ----------------- INIT -----------------
+function initTimelineSplitter() {
+  const sp = document.getElementById('tlSplitter');
+  const pane = document.getElementById('timelinePane');
+  if (!sp || !pane) return;
+  sp.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    sp.classList.add('active');
+    const sy = e.clientY;
+    const origH = pane.getBoundingClientRect().height;
+    const onMove = (ev) => {
+      const maxH = Math.max(260, Math.floor(window.innerHeight * 0.68));
+      const nextH = Math.max(190, Math.min(maxH, Math.round(origH + (sy - ev.clientY))));
+      pane.style.height = `${nextH}px`;
+      resizeStage();
+    };
+    bindPointerDrag(onMove, () => {
+      sp.classList.remove('active');
+      resizeStage();
+    });
+  });
+}
+
 async function boot() {
   resizeStage();
+  initTimelineSplitter();
+  setTrackHeights(S.vidTrackH, S.audTrackH, false);
   window.addEventListener('resize', resizeStage);
   mainVid.onerror = () => toast('Browser preview unsupported for this codec (FFmpeg export still works)', true);
   document.getElementById('zoomSlider').value = sliderFromZoom(S.zoom);
@@ -1195,6 +1494,8 @@ async function boot() {
       const b = document.getElementById('gpuBadge');
       b.textContent = st.nvenc ? (st.hwDecode ? `GPU NVENC + ${st.hwDecode.toUpperCase()}` : 'NVENC 4K GPU') : (st.hwDecode ? `HW ${st.hwDecode.toUpperCase()}` : 'CPU x264');
       if (st.nvenc || st.hwDecode) b.classList.add('gpu');
+      const autoLite = (!st.nvenc && !st.hwDecode) || ((navigator.hardwareConcurrency || 8) <= 4);
+      toggleLiteMode(autoLite, true);
       document.getElementById('expGpuTag').textContent = st.nvenc ? 'NVIDIA NVENC GPU' : 'CPU Encoder';
       if (st.version) S.version = st.version;
       if (st.releasesUrl) S.releasesUrl = st.releasesUrl;
@@ -1315,6 +1616,7 @@ function applyLoadedProject(res, isAutosave = false) {
   }
 
   S.media = res.media || [];
+  applyPendingMediaUpdates(S.media);
   S.selectedMedia.clear();
   const validMediaIds = new Set(S.media.map(m => m.id));
   const defVid = S.tracks.video[0].id;
@@ -1333,6 +1635,30 @@ function applyLoadedProject(res, isAutosave = false) {
     ];
   }
 
+  // Upgrade older saved project files (< v4) by generating linked green audio tracks for video clips
+  let migratedAudioCount = 0;
+  if (Number(p.version || 0) < 4) {
+    S.clips.forEach(c => {
+      const m = getMedia(c.mediaId);
+      if (!m || m.hasAudio === false) return;
+      if (S.audios.some(a => a.linkedClipId === c.id)) return;
+      const aTid = findFreeAudioTrackForVideo(c.trackId || defVid, c.tlStart || 0, clipDur(c));
+      S.audios.push({
+        id: uid('a'),
+        trackId: aTid,
+        role: getAudioTrackRole(aTid),
+        mediaId: c.mediaId,
+        linkedClipId: c.id,
+        tlStart: c.tlStart || 0,
+        srcStart: c.start || 0,
+        srcEnd: c.end || m.duration,
+        speed: c.speed || 1.0,
+        volume: c.volume ?? 1.0,
+      });
+      migratedAudioCount++;
+    });
+  }
+
   S.markers = p.markers || [];
   S.beats = p.beats || [];
   S.bpm = Number(p.bpm || 0);
@@ -1345,26 +1671,56 @@ function applyLoadedProject(res, isAutosave = false) {
   ovVidPool.forEach(el => { el.vid.pause(); el.box.remove(); });
   ovVidPool.clear();
 
+  S.linkClips = p.linkClips !== false;
+  const lb = document.getElementById('linkBtn');
+  if (lb) { lb.classList.toggle('active', S.linkClips); lb.textContent = S.linkClips ? '🔗 Link: ON' : '🔓 Link: OFF'; }
   document.getElementById('ratio916').classList.toggle('active', S.ratio === '9:16');
   document.getElementById('ratio169').classList.toggle('active', S.ratio === '16:9');
   document.getElementById('snapBtn').classList.toggle('active', S.snapOn);
   document.getElementById('snapBtn').textContent = S.snapOn ? '🧲 Snap: ON' : '🧲 Snap: OFF';
   document.getElementById('magBtn').classList.toggle('active', S.magnetic);
-  document.getElementById('magBtn').textContent = S.magnetic ? '🔗 Auto-Gap: ON' : '🔗 Auto-Gap: OFF';
+  document.getElementById('magBtn').textContent = S.magnetic ? '⇄ Auto-Gap: ON' : '⇄ Auto-Gap: OFF';
   S.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(p.zoom || 65)));
   document.getElementById('zoomSlider').value = sliderFromZoom(S.zoom);
+  if (p.vidTrackH || p.audTrackH) {
+    setTrackHeights(p.vidTrackH || S.vidTrackH, p.audTrackH || S.audTrackH, false);
+  }
   S.playhead = Math.max(0, Number(p.playhead || 0));
 
   resizeStage();
   renderAll();
   syncPreviewFrame(true);
+  syncAudioTracks(true);
   syncDiscordPresence();
+  scheduleMediaVisualSync();
+  if (migratedAudioCount > 0) scheduleAutosave(true);
   updateProjStatusBadge(isAutosave ? 'Restored Autosave' : `Loaded: ${res.fileName || 'project'}`);
   if (res.missing && res.missing.length) {
     toast(`Opened with ${res.missing.length} missing file(s): ${res.missing[0]}`, true);
+  } else if (migratedAudioCount > 0) {
+    toast(`Upgraded saved project (${migratedAudioCount} linked audio track${migratedAudioCount===1?'':'s'} restored)`);
   } else {
     toast(isAutosave ? 'Restored autosaved session' : `Opened ${res.fileName || 'project'}`);
   }
+}
+
+function scheduleMediaVisualSync() {
+  if (!window.pywebview?.api?.refresh_media_visuals) return;
+  const pull = async () => {
+    const ids = S.media.filter(m => !m.stripUrl || !m.waveB64).map(m => m.id);
+    if (!ids.length) return;
+    try {
+      const map = await window.pywebview.api.refresh_media_visuals(ids);
+      let any = false;
+      Object.entries(map || {}).forEach(([mid, upd]) => {
+        const m = getMedia(mid);
+        if (m && mergeMediaVisual(m, upd)) any = true;
+      });
+      if (any) renderTimeline();
+    } catch (_) {}
+  };
+  setTimeout(pull, 400);
+  setTimeout(pull, 1500);
 }
 
 async function openProjectFile() {
@@ -1487,6 +1843,7 @@ async function importVideos() {
   const res = await window.pywebview.api.pick_videos();
   (res.errors || []).forEach(e => toast(e, true));
   if (res.items && res.items.length) {
+    applyPendingMediaUpdates(res.items);
     S.media.push(...res.items);
     renderDrawer();
     scheduleAutosave();
@@ -1498,6 +1855,7 @@ async function importAudio() {
   const res = await window.pywebview.api.pick_audio();
   (res.errors || []).forEach(e => toast(e, true));
   if (res.items && res.items.length) {
+    applyPendingMediaUpdates(res.items);
     S.media.push(...res.items);
     renderDrawer();
     scheduleAutosave();
@@ -1602,11 +1960,29 @@ function addClipToTimeline(mediaId, tlStart = null, trackId = null) {
   S.clips.push(c);
   if (tlStart !== null && Number.isFinite(tlStart)) resolveOverlap(c);
   else sortClips();
+
+  if (m.hasAudio !== false) {
+    const aTid = findFreeAudioTrackForVideo(tid, c.tlStart, clipDur(c));
+    S.audios.push({
+      id: uid('a'),
+      trackId: aTid,
+      role: getAudioTrackRole(aTid),
+      mediaId,
+      linkedClipId: c.id,
+      tlStart: c.tlStart,
+      srcStart: c.start,
+      srcEnd: c.end,
+      speed: c.speed,
+      volume: c.volume,
+    });
+  }
+
   S.sel = { type: 'video', id: c.id };
   S.inspTab = 'video';
   if (wasEmpty && clipDur(c) > 60) fitTimeline();
   renderAll();
   syncPreviewFrame(true);
+  syncAudioTracks(true);
   syncDiscordPresence();
 }
 
@@ -1680,6 +2056,11 @@ function addTextPreset(kind, opts = {}) {
 // ----------------- DRAWER -----------------
 function renderDrawer() {
   const d = document.getElementById('drawer');
+  const tlCounts = new Map();
+  S.clips.forEach(c => tlCounts.set(c.mediaId, (tlCounts.get(c.mediaId) || 0) + 1));
+  S.audios.forEach(a => {
+    if (!a.linkedClipId) tlCounts.set(a.mediaId, (tlCounts.get(a.mediaId) || 0) + 1);
+  });
   if (S.leftTab === 'media') {
     const vids = S.media.filter(m => m.kind === 'video');
     const selVids = vids.filter(m => S.selectedMedia.has(m.id));
@@ -1692,11 +2073,13 @@ function renderDrawer() {
         </div>
         <div class="media-grid">${vids.map(m => {
           const isSel = S.selectedMedia.has(m.id);
+          const usedN = tlCounts.get(m.id) || 0;
           return `
-          <div class="mcard ${isSel ? 'msel' : ''}" data-drag-type="video" data-drag-id="${m.id}" data-drag-label="${esc(m.name)}" onclick="handleMediaCardClick(event,'${m.id}','video')" ondblclick="addClipToTimeline('${m.id}')" title="Click to select, Ctrl/Shift+Click multi-select, drag to timeline">
+          <div class="mcard ${usedN ? 'in-tl' : ''} ${isSel ? 'msel' : ''}" data-drag-type="video" data-drag-id="${m.id}" data-drag-label="${esc(m.name)}" onclick="handleMediaCardClick(event,'${m.id}','video')" ondblclick="addClipToTimeline('${m.id}')" title="${usedN ? `In timeline (${usedN}x) · ` : 'Not in timeline yet · '}Click to select, drag or double-click to add">
             <img src="${m.thumbUrl}" alt="" draggable="false">
             <button class="mdel" onclick="event.stopPropagation();deleteMediaItems(['${m.id}'])" title="Delete from library">×</button>
             <button class="madd" onclick="event.stopPropagation();addClipToTimeline('${m.id}')" title="Add to timeline">+</button>
+            ${usedN ? `<span class="min-tl">✓ IN TL${usedN > 1 ? ' ×' + usedN : ''}</span>` : ''}
             <span class="mdur">${fmt(m.duration)}</span>
             <div class="mname">${esc(m.name)}</div>
           </div>`;
@@ -1714,11 +2097,13 @@ function renderDrawer() {
         </div>
         ${auds.map(m => {
           const isSel = S.selectedMedia.has(m.id);
+          const usedN = tlCounts.get(m.id) || 0;
           return `
-          <div class="acard ${isSel ? 'msel' : ''}" data-drag-type="audio" data-drag-id="${m.id}" data-drag-label="${esc(m.name)}" onclick="handleMediaCardClick(event,'${m.id}','audio')" title="Drag onto any Audio lane">
+          <div class="acard ${usedN ? 'in-tl' : ''} ${isSel ? 'msel' : ''}" data-drag-type="audio" data-drag-id="${m.id}" data-drag-label="${esc(m.name)}" onclick="handleMediaCardClick(event,'${m.id}','audio')" title="Drag onto any Audio lane">
             <div class="acard-row">
               <span class="acard-name">♪ ${esc(m.name)}</span>
               <div style="display:flex;gap:4px;align-items:center;">
+                ${usedN ? `<span class="min-tl">✓ IN TL${usedN > 1 ? ' ×' + usedN : ''}</span>` : ''}
                 <span class="badge">${fmt(m.duration)}</span>
                 <button class="danger" style="padding:1px 6px;font-size:10px;" onclick="event.stopPropagation();deleteMediaItems(['${m.id}'])" title="Delete audio">×</button>
               </div>
@@ -1947,8 +2332,9 @@ function renderInspector() {
     const it = S.audios.find(x => x.id === S.sel.id);
     if (!it) return;
     const m = getMedia(it.mediaId);
+    const linkedVid = getLinkedVideo(it);
     const role = getAudioTrackRole(it.trackId);
-    tabsEl.innerHTML = `<button class="active">${role === 'voice' ? 'Voiceover' : 'BGM Audio'}</button>`;
+    tabsEl.innerHTML = `<button class="active">${linkedVid ? 'Linked Clip Audio' : (role === 'voice' ? 'Voiceover' : 'BGM Audio')}</button>`;
     body.innerHTML = `
       <div style="font-weight:600;">${esc(m ? m.name : '')}</div>
       <div class="field"><label>Volume <b>${Math.round(it.volume*100)}%</b></label><input type="range" min="0" max="2" step="0.05" value="${it.volume}" oninput="editSelAudio('volume',parseFloat(this.value))"></div>
@@ -1957,6 +2343,7 @@ function renderInspector() {
         <div class="field"><label>Trim In</label><input type="number" step="0.1" value="${it.srcStart}" onchange="editSelAudio('srcStart',parseFloat(this.value))"></div>
         <div class="field"><label>Trim Out</label><input type="number" step="0.1" value="${it.srcEnd}" onchange="editSelAudio('srcEnd',parseFloat(this.value))"></div>
       </div>
+      ${linkedVid ? `<button onclick="unlinkPair('${linkedVid.id}','${it.id}')">🔓 Unlink from Video</button>` : ''}
       <button class="danger" onclick="deleteSelected()">Remove Audio</button>
     `;
     return;
@@ -2050,9 +2437,11 @@ function editSelClip(k, v) {
   if (k === 'end') v = Math.max(c.start + 0.2, Math.min(m ? m.duration : 9999, v || c.end));
   c[k] = v;
   if (k === 'tlStart') resolveOverlap(c);
+  if (S.linkClips) syncLinkedAudioFromVideo(c);
   renderTimeline();
   renderInspector();
   syncPreviewFrame(true);
+  syncAudioTracks(true);
   scheduleAutosave();
 }
 
@@ -2171,7 +2560,16 @@ function editSelAudio(k, v) {
   if (k === 'srcStart') v = Math.max(0, Math.min(it.srcEnd - 0.2, v || 0));
   if (k === 'srcEnd') v = Math.max(it.srcStart + 0.2, Math.min(m ? m.duration : 9999, v || it.srcEnd));
   it[k] = v;
+  if (S.linkClips && it.linkedClipId) {
+    syncLinkedVideoFromAudio(it);
+    if (k === 'tlStart') {
+      const lv = getLinkedVideo(it);
+      if (lv) resolveOverlap(lv);
+    }
+  }
   renderTimeline(); renderInspector();
+  syncPreviewFrame(true);
+  syncAudioTracks(true);
   scheduleAutosave();
 }
 
@@ -2190,9 +2588,54 @@ function splitClipAtTime(c, cutTlSec) {
   c2.start = Number(srcTime.toFixed(3));
   c2.tlStart = Number((c1.tlStart + clipDur(c1)).toFixed(3));
   S.clips.splice(idx, 1, c1, c2);
+
+  if (S.linkClips) {
+    const la = getLinkedAudio(c.id);
+    if (la && srcTime > la.srcStart + 0.15 && srcTime < la.srcEnd - 0.15) {
+      const aIdx = S.audios.findIndex(x => x.id === la.id);
+      const a1 = JSON.parse(JSON.stringify(la));
+      const a2 = JSON.parse(JSON.stringify(la));
+      a1.linkedClipId = c1.id;
+      a1.srcEnd = c1.end;
+      a1.tlStart = c1.tlStart;
+      a2.id = uid('a');
+      a2.linkedClipId = c2.id;
+      a2.srcStart = c2.start;
+      a2.tlStart = c2.tlStart;
+      S.audios.splice(aIdx, 1, a1, a2);
+    }
+  }
+
   S.sel = { type: 'video', id: c2.id };
   renderAll();
+  syncAudioTracks(true);
   toast(`Split at ${fmt(cutTlSec)}`);
+  return true;
+}
+
+function splitAudioAtTime(a, cutTlSec) {
+  if (S.linkClips && a.linkedClipId) {
+    const vc = getLinkedVideo(a);
+    if (vc) return splitClipAtTime(vc, cutTlSec);
+  }
+  const rel = cutTlSec - (a.tlStart || 0);
+  const srcTime = a.srcStart + rel * (a.speed || 1);
+  if (srcTime <= a.srcStart + 0.15 || srcTime >= a.srcEnd - 0.15) return false;
+  pushUndo();
+  const idx = S.audios.findIndex(x => x.id === a.id);
+  const a1 = JSON.parse(JSON.stringify(a));
+  const a2 = JSON.parse(JSON.stringify(a));
+  delete a1.linkedClipId;
+  delete a2.linkedClipId;
+  a1.srcEnd = Number(srcTime.toFixed(3));
+  a2.id = uid('a');
+  a2.srcStart = Number(srcTime.toFixed(3));
+  a2.tlStart = Number((a1.tlStart + audioDur(a1)).toFixed(3));
+  S.audios.splice(idx, 1, a1, a2);
+  S.sel = { type: getAudioTrackRole(a2.trackId), id: a2.id };
+  renderAll();
+  syncAudioTracks(true);
+  toast(`Split audio at ${fmt(cutTlSec)}`);
   return true;
 }
 
@@ -2201,8 +2644,16 @@ function splitAtPlayhead() {
   const hit = (selC && S.playhead >= (selC.tlStart || 0) && S.playhead <= clipEnd(selC))
     ? { clip: selC }
     : getClipAt(S.playhead);
-  if (!hit) return toast('Move playhead inside a video clip first');
-  if (!splitClipAtTime(hit.clip, S.playhead)) toast('Playhead is too close to clip edge');
+  if (hit) {
+    if (!splitClipAtTime(hit.clip, S.playhead)) toast('Playhead is too close to clip edge');
+    return;
+  }
+  const aHit = S.audios.find(a => S.playhead >= (a.tlStart || 0) && S.playhead <= (a.tlStart || 0) + audioDur(a));
+  if (aHit) {
+    if (!splitAudioAtTime(aHit, S.playhead)) toast('Playhead is too close to audio edge');
+    return;
+  }
+  toast('Move playhead inside a clip first');
 }
 
 function trimLeftToPlayhead() {
@@ -2213,8 +2664,9 @@ function trimLeftToPlayhead() {
   pushUndo();
   c.start = Number(hit.srcTime.toFixed(3));
   c.tlStart = Number(S.playhead.toFixed(3));
+  if (S.linkClips) syncLinkedAudioFromVideo(c);
   if (S.magnetic) sortClips();
-  renderAll(); syncPreviewFrame(true);
+  renderAll(); syncPreviewFrame(true); syncAudioTracks(true);
   toast('Trimmed left of playhead');
 }
 
@@ -2225,23 +2677,55 @@ function trimRightToPlayhead() {
   if (hit.srcTime <= c.start + 0.2) return toast('Too close to clip start');
   pushUndo();
   c.end = Number(hit.srcTime.toFixed(3));
+  if (S.linkClips) syncLinkedAudioFromVideo(c);
   if (S.magnetic) sortClips();
-  renderAll(); syncPreviewFrame(true);
+  renderAll(); syncPreviewFrame(true); syncAudioTracks(true);
   toast('Trimmed right of playhead');
 }
 
 function addMarker() {
+  const existIdx = S.markers.findIndex(m => Math.abs(m - S.playhead) <= 0.35);
+  if (existIdx >= 0) {
+    removeMarker(existIdx);
+    return;
+  }
   pushUndo();
   S.markers.push(Number(S.playhead.toFixed(2)));
   renderTimeline();
   toast(`Added marker at ${fmt(S.playhead)}`);
 }
 
+function removeMarkerNearPlayhead(ev = null) {
+  if (!S.markers.length) return toast('No markers to remove');
+  if (ev && ev.shiftKey) {
+    pushUndo();
+    S.markers = [];
+    renderTimeline();
+    return toast('Cleared all markers');
+  }
+  let bestIdx = -1, bestDist = 1.25;
+  S.markers.forEach((m, i) => {
+    const d = Math.abs(m - S.playhead);
+    if (d < bestDist) { bestDist = d; bestIdx = i; }
+  });
+  if (bestIdx >= 0) {
+    removeMarker(bestIdx);
+  } else {
+    pushUndo();
+    S.markers = [];
+    renderTimeline();
+    toast('Cleared all markers');
+  }
+}
+
 function copySelected() {
   if (!S.sel) return;
   if (S.sel.type === 'video') {
     const c = S.clips.find(x => x.id === S.sel.id);
-    if (c) S.clipboard = { type: 'video', data: JSON.parse(JSON.stringify(c)) };
+    if (c) {
+      const la = S.linkClips ? getLinkedAudio(c.id) : null;
+      S.clipboard = { type: 'video', data: JSON.parse(JSON.stringify(c)), linkedAudio: la ? JSON.parse(JSON.stringify(la)) : null };
+    }
   } else if (S.sel.type === 'text') {
     const t = S.texts.find(x => x.id === S.sel.id);
     if (t) S.clipboard = { type: 'text', data: JSON.parse(JSON.stringify(t)) };
@@ -2258,6 +2742,14 @@ function pasteClipboard() {
     d.tlStart = Number(S.playhead.toFixed(3));
     S.clips.push(d);
     resolveOverlap(d);
+    if (S.clipboard.linkedAudio) {
+      const la = JSON.parse(JSON.stringify(S.clipboard.linkedAudio));
+      la.id = uid('a');
+      la.linkedClipId = d.id;
+      la.tlStart = d.tlStart;
+      la.trackId = findFreeAudioTrackForVideo(d.trackId, d.tlStart, clipDur(d));
+      S.audios.push(la);
+    }
     S.sel = { type: 'video', id: d.id };
   } else {
     const len = d.end - d.start;
@@ -2265,17 +2757,25 @@ function pasteClipboard() {
     S.texts.push(d);
     S.sel = { type: 'text', id: d.id };
   }
-  renderAll(); syncPreviewFrame(true);
+  renderAll(); syncPreviewFrame(true); syncAudioTracks(true);
   toast('Pasted at playhead');
 }
 
 function deleteSelected() {
   if (!S.sel) return;
   pushUndo();
-  if (S.sel.type === 'video') S.clips = S.clips.filter(x => x.id !== S.sel.id);
-  else if (S.sel.type === 'text') S.texts = S.texts.filter(x => x.id !== S.sel.id);
-  else if (S.sel.type === 'bgm' || S.sel.type === 'voice' || S.sel.type === 'audio') {
+  if (S.sel.type === 'video') {
+    const cid = S.sel.id;
+    S.clips = S.clips.filter(x => x.id !== cid);
+    if (S.linkClips) S.audios = S.audios.filter(a => a.linkedClipId !== cid);
+  } else if (S.sel.type === 'text') {
+    S.texts = S.texts.filter(x => x.id !== S.sel.id);
+  } else if (S.sel.type === 'bgm' || S.sel.type === 'voice' || S.sel.type === 'audio') {
+    const victim = S.audios.find(x => x.id === S.sel.id);
     S.audios = S.audios.filter(x => x.id !== S.sel.id);
+    if (S.linkClips && victim && victim.linkedClipId) {
+      S.clips = S.clips.filter(c => c.id !== victim.linkedClipId);
+    }
   }
   if (S.magnetic) sortClips();
   S.sel = S.clips.length ? { type: 'video', id: S.clips[0].id } : null;
@@ -2324,12 +2824,23 @@ function fitTimeline() {
   sc.scrollLeft = 0;
 }
 
-// Ctrl+Scroll => Zoom In/Out | Scroll => Horizontal Timeline Scroll | Shift+Scroll => Vertical Layer Scroll
+// Ctrl+Scroll => Zoom Width | Alt+Scroll => Resize Clip Height | Scroll => Horizontal | Shift+Scroll => Vertical
 document.getElementById('tlBody').addEventListener('wheel', (e) => {
   if (e.ctrlKey || e.metaKey) {
     e.preventDefault();
     const factor = e.deltaY < 0 ? 1.25 : 0.8;
     zoomBy(factor, e.clientX);
+    return;
+  }
+  if (e.altKey) {
+    e.preventDefault();
+    const lane = e.target.closest('.lane, .tl-th');
+    const step = e.deltaY < 0 ? 6 : -6;
+    if (lane && (lane.dataset.laneKind === 'audio' || lane.classList.contains('voice') || lane.classList.contains('bgm'))) {
+      setTrackHeights(null, S.audTrackH + step, true);
+    } else {
+      setTrackHeights(S.vidTrackH + step, null, true);
+    }
     return;
   }
   if (e.shiftKey) return; // let browser scroll layers vertically
@@ -2342,7 +2853,23 @@ document.getElementById('tlBody').addEventListener('wheel', (e) => {
   }
 }, { passive: false });
 
-// ----------------- TIMELINE RENDER (MULTI-LAYER + GPU SVG WAVEFORMS) -----------------
+let scrollRaf = false;
+let lastScrollRenderX = -9999;
+document.getElementById('tlScroll').addEventListener('scroll', () => {
+  if (scrollRaf) return;
+  scrollRaf = true;
+  requestAnimationFrame(() => {
+    scrollRaf = false;
+    const sc = document.getElementById('tlScroll');
+    if (Math.abs(sc.scrollLeft - lastScrollRenderX) > 220) {
+      renderTimeline();
+    } else {
+      drawVisibleWaveforms();
+    }
+  });
+});
+
+// ----------------- TIMELINE RENDER (VIRTUALIZED FILMSTRIP + PIXEL CANVAS WAVEFORMS) -----------------
 function renderAll() {
   renderDrawer();
   renderTimeline();
@@ -2350,21 +2877,112 @@ function renderAll() {
   updateTimeUI();
 }
 
-function makeWaveHtml(wave) {
-  if (!wave || !wave.length) return '';
-  const n = wave.length;
-  let pts = `0,100 `;
-  for (let i = 0; i < n; i++) {
-    const x = ((i / Math.max(1, n - 1)) * 100).toFixed(1);
-    const y = Math.max(4, Math.round((1 - wave[i]) * 94));
-    pts += `${x},${y} `;
+function getTimelineViewWindow() {
+  const sc = document.getElementById('tlScroll');
+  const sl = sc ? sc.scrollLeft : 0;
+  const vw = (sc && sc.clientWidth) ? sc.clientWidth : 1200;
+  return { viewL: Math.max(0, sl - 260), viewR: sl + vw + 260 };
+}
+
+function makeFilmstripHtml(m, c, leftPx, wPx, viewL, viewR) {
+  if (!m) return '<div class="cthumb-strip"></div>';
+  const vh = Math.max(40, S.vidTrackH || 72);
+  const frameH = Math.max(20, vh - 20);
+  const tileW = Math.max(40, Math.round(frameH * 1.55));
+  const nTiles = Math.max(1, Math.ceil(wPx / tileW));
+  const k0 = Math.max(0, Math.floor((viewL - leftPx) / tileW));
+  const k1 = Math.min(nTiles - 1, Math.ceil((viewR - leftPx) / tileW));
+  if (k1 < k0) return '<div class="cthumb-strip"></div>';
+
+  const padL = k0 * tileW;
+  const sw = Math.max(1, Number(m.stripCount || 0));
+  let tiles = '';
+  if (m.stripUrl && sw > 1 && m.duration > 0) {
+    const span = Math.max(0.1, (c.end || m.duration) - (c.start || 0));
+    for (let k = k0; k <= k1; k++) {
+      const tw = (k === nTiles - 1) ? Math.max(4, wPx - k * tileW) : tileW;
+      const t = (c.start || 0) + ((k + 0.5) / nTiles) * span;
+      const fi = Math.min(sw - 1, Math.max(0, Math.floor((t / m.duration) * sw)));
+      const posPct = ((fi / Math.max(1, sw - 1)) * 100).toFixed(2);
+      tiles += `<div class="ftile" style="width:${tw}px;flex:0 0 ${tw}px;background-image:url('${m.stripUrl}');background-size:${sw * 100}% 100%;background-position:${posPct}% 0;"></div>`;
+    }
+  } else if (m.thumbUrl) {
+    for (let k = k0; k <= k1; k++) {
+      const tw = (k === nTiles - 1) ? Math.max(4, wPx - k * tileW) : tileW;
+      tiles += `<div class="ftile" style="width:${tw}px;flex:0 0 ${tw}px;background-image:url('${m.thumbUrl}');background-size:cover;background-position:center;"></div>`;
+    }
   }
-  pts += `100,100`;
-  return `<svg class="wave-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pts}" fill="rgba(255,255,255,0.68)"/></svg>`;
+  return `<div class="cthumb-strip" style="padding-left:${padL}px;">${tiles}</div>`;
+}
+
+function drawVisibleWaveforms() {
+  const { viewL, viewR } = getTimelineViewWindow();
+  const cvsList = document.querySelectorAll('#tlLanes canvas.wave-cvs');
+  const audH = Math.max(36, S.audTrackH || 56);
+  const cvsH = Math.max(16, audH - 22);
+
+  cvsList.forEach(cvs => {
+    const aid = cvs.dataset.aid;
+    const a = S.audios.find(x => x.id === aid);
+    if (!a) return;
+    const m = getMedia(a.mediaId);
+    const wSrc = getWaveSource(m);
+    if (!wSrc) return;
+
+    const clipL = (a.tlStart || 0) * S.zoom;
+    const clipW = Math.max(20, audioDur(a) * S.zoom);
+    if (clipL + clipW < viewL || clipL > viewR) return;
+
+    const visStart = Math.max(0, Math.floor(viewL - clipL));
+    const visEnd = Math.min(Math.ceil(clipW), Math.ceil(viewR - clipL));
+    const cvsW = Math.max(1, Math.min(2400, visEnd - visStart));
+
+    cvs.style.left = `${visStart}px`;
+    cvs.style.width = `${cvsW}px`;
+    if (cvs.width !== cvsW) cvs.width = cvsW;
+    if (cvs.height !== cvsH) cvs.height = cvsH;
+
+    const ctx = cvs.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, cvsW, cvsH);
+
+    const arr = wSrc.arr;
+    const len = arr.length;
+    const totDur = m.duration || 0;
+    let i0 = 0, i1 = len;
+    if (totDur > 0.2 && a.srcEnd > a.srcStart) {
+      i0 = Math.max(0, Math.floor((a.srcStart / totDur) * len));
+      i1 = Math.min(len, Math.max(i0 + 2, Math.ceil((a.srcEnd / totDur) * len)));
+    }
+    const span = Math.max(1, i1 - i0);
+    const midY = cvsH * 0.5;
+    const maxHalf = Math.max(4, midY - 1.5);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
+    ctx.fillRect(0, Math.floor(midY), cvsW, 1);
+
+    ctx.fillStyle = 'rgba(226, 255, 238, 0.90)';
+    for (let px = 0; px < cvsW; px++) {
+      const t0Frac = (visStart + px) / clipW;
+      const t1Frac = (visStart + px + 1) / clipW;
+      const s0 = i0 + Math.floor(t0Frac * span);
+      const s1 = Math.max(s0 + 1, i0 + Math.floor(t1Frac * span));
+      let pk = 0.03;
+      const hi = Math.min(len, s1);
+      for (let j = s0; j < hi; j++) {
+        const val = wSrc.isU8 ? (arr[j] / 255.0) : (Number(arr[j]) || 0);
+        if (val > pk) pk = val;
+      }
+      const hh = Math.max(1, pk * maxHalf);
+      ctx.fillRect(px, midY - hh, 1, hh * 2);
+    }
+  });
 }
 
 function renderTimeline() {
   const sc = document.getElementById('tlScroll');
+  lastScrollRenderX = sc ? sc.scrollLeft : 0;
+  const { viewL, viewR } = getTimelineViewWindow();
   const totDur = getTotalDuration();
   const total = Math.max(12, totDur + Math.max(10, Math.min(120, totDur * 0.03)));
   const widthPx = Math.max(sc.clientWidth, Math.ceil(total * S.zoom));
@@ -2388,7 +3006,7 @@ function renderTimeline() {
   }
   S.beats.forEach(b => { if (b <= total) rHtml += `<div class="beat-dot" style="left:${b*S.zoom}px"></div>`; });
   S.markers.forEach((m, i) => {
-    rHtml += `<div class="marker-pin" style="left:${m*S.zoom}px" title="Marker ${fmt(m)} (Right-click to remove)" onclick="event.stopPropagation();seekTo(${m})" oncontextmenu="event.preventDefault();event.stopPropagation();removeMarker(${i})"></div>`;
+    rHtml += `<div class="marker-pin" style="left:${m*S.zoom}px" title="Marker ${fmt(m)} — Click to jump, Right-click / Alt+Click / × to remove" onpointerdown="if(event.button===2||event.button===1||event.altKey){event.preventDefault();event.stopPropagation();removeMarker(${i});return;}event.stopPropagation();" onclick="event.stopPropagation();if(event.altKey){removeMarker(${i});return;}seekTo(${m})" oncontextmenu="event.preventDefault();event.stopPropagation();removeMarker(${i})"><span class="mk-x" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();removeMarker(${i})">×</span></div>`;
   });
   ruler.innerHTML = rHtml;
 
@@ -2443,35 +3061,44 @@ function renderTimeline() {
     const isTop = revIdx === 0;
     const isBase = tr.id === getBaseVideoTrackId();
     const canDel = !isBase && S.tracks.video.length > 1;
+    const layerClips = S.clips.filter(c => (c.trackId || getBaseVideoTrackId()) === tr.id).sort((a, b) => (a.tlStart || 0) - (b.tlStart || 0));
     hdrHtml += `
       <div class="tl-th video">
-        <span>🎬 ${esc(tr.name)}</span>
+        <div class="tl-th-info">
+          <span>🎬 ${esc(tr.name)}</span>
+          <span class="tl-th-sub">${layerClips.length} clip${layerClips.length===1?'':'s'}</span>
+        </div>
         <div class="tl-th-acts">
           ${isTop ? `<button class="lbtn" onclick="addLayer('video')" title="Add Video Layer">+</button>` : ''}
           ${canDel ? `<button class="lbtn del" onclick="removeLayer('video','${tr.id}')" title="Remove Layer">×</button>` : ''}
         </div>
+        <div class="tl-th-resize" onpointerdown="startTrackHeightResize('video',event)" title="Drag to resize Video clip bar height"></div>
       </div>`;
-    const layerClips = S.clips.filter(c => (c.trackId || getBaseVideoTrackId()) === tr.id).sort((a, b) => (a.tlStart || 0) - (b.tlStart || 0));
     let vHtml = '';
     layerClips.forEach((c, i) => {
       const m = getMedia(c.mediaId);
       const dur = clipDur(c);
       const left = (c.tlStart || 0) * S.zoom, w = Math.max(22, dur * S.zoom);
       const sel = S.sel && S.sel.type === 'video' && S.sel.id === c.id;
+      const linkedSel = !sel && S.linkClips && S.sel && (S.sel.type === 'voice' || S.sel.type === 'bgm' || S.sel.type === 'audio') && (() => {
+        const sa = S.audios.find(x => x.id === S.sel.id);
+        return sa && sa.linkedClipId === c.id;
+      })();
       const fxCnt = Object.values(c.fx || {}).filter(Boolean).length;
-      const thumbStyle = m && m.thumbUrl ? `background-image:url('${m.thumbUrl}')` : '';
       const badges = [];
       if (c.speed !== 1) badges.push(c.speed.toFixed(1) + 'x');
       if (Math.abs((c.scale || 1) - 1) > 0.02) badges.push(Math.round(c.scale * 100) + '%');
       if (c.filter !== 'normal') badges.push(c.filter);
       if (fxCnt) badges.push('FX');
+      const linkedIco = (S.linkClips && hasLinkedAudio(c.id)) ? '🔗 ' : '';
       vHtml += `
-        <div class="clip video ${sel?'selected':''}" style="left:${left}px;width:${w}px;" data-type="video" data-id="${c.id}">
-          <div class="cthumb" style="${thumbStyle}"></div>
-          <div class="handle l" data-handle="l"></div>
-          <span class="clbl">#${i+1} ${esc(m ? m.name : '')}</span>
+        <div class="clip video ${sel?'selected':''} ${linkedSel?'linked-active':''}" style="left:${left}px;width:${w}px;" data-type="video" data-id="${c.id}">
+          ${makeFilmstripHtml(m, c, left, w, viewL, viewR)}
+          <div class="handle l" data-handle="l" title="Drag edge to trim clip"></div>
+          <span class="clbl">${linkedIco}${esc(m ? m.name : '')}  ${fmtShort(dur)}</span>
           ${badges.length ? `<span class="cbadge">${badges.join(' ')}</span>` : ''}
-          <div class="handle r" data-handle="r"></div>
+          <div class="handle r" data-handle="r" title="Drag edge to trim clip"></div>
+          <div class="clip-vresize" onpointerdown="startTrackHeightResize('video',event)" title="Drag bottom border with mouse to resize clip bar height"></div>
         </div>`;
     });
     if (isBase) {
@@ -2486,7 +3113,7 @@ function renderTimeline() {
         }
       }
     }
-    lanesHtml += `<div class="lane video" data-lane-kind="video" data-track-id="${tr.id}">${vHtml}</div>`;
+    lanesHtml += `<div class="lane video" data-lane-kind="video" data-track-id="${tr.id}">${vHtml}<div class="lane-vresize" onpointerdown="startTrackHeightResize('video',event)" title="Drag to resize Video clip bar height"></div></div>`;
   });
 
   // Audio Layers
@@ -2494,40 +3121,51 @@ function renderTimeline() {
     const isLast = idx === audioLayers.length - 1;
     const canDel = S.tracks.audio.length > 1;
     const role = tr.role || 'bgm';
+    const items = S.audios.filter(a => a.trackId === tr.id);
     hdrHtml += `
       <div class="tl-th ${role}">
-        <span style="cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" onclick="toggleAudioTrackRole('${tr.id}')" title="Click to toggle Voice / BGM">${role === 'voice' ? '🎙' : '♪'} ${esc(tr.name.split(' ')[0])}</span>
+        <div class="tl-th-info" style="cursor:pointer;" onclick="toggleAudioTrackRole('${tr.id}')" title="Click to toggle Voice / BGM">
+          <span>${role === 'voice' ? '🎙' : '♪'} ${esc(tr.name.split(' ')[0])}</span>
+          <span class="tl-th-sub">${role === 'voice' ? 'Clip/Voice' : 'BGM'} · ${items.length}</span>
+        </div>
         <div class="tl-th-acts">
           ${isLast ? `<button class="lbtn" onclick="addLayer('audio')" title="Add Audio Layer">+</button>` : ''}
           ${canDel ? `<button class="lbtn del" onclick="removeLayer('audio','${tr.id}')" title="Remove Layer">×</button>` : ''}
         </div>
+        <div class="tl-th-resize" onpointerdown="startTrackHeightResize('audio',event)" title="Drag to resize Audio clip bar height"></div>
       </div>`;
-    const items = S.audios.filter(a => a.trackId === tr.id);
     const aHtml = items.map(a => {
       const m = getMedia(a.mediaId);
-      const dur = Math.max(0.2, a.srcEnd - a.srcStart);
+      const dur = audioDur(a);
+      const wPx = Math.max(20, dur * S.zoom);
       const sel = S.sel && (S.sel.type === 'voice' || S.sel.type === 'bgm' || S.sel.type === 'audio') && S.sel.id === a.id;
+      const linkedSel = !sel && S.linkClips && a.linkedClipId && S.sel && S.sel.type === 'video' && S.sel.id === a.linkedClipId;
+      const linkedIco = (S.linkClips && a.linkedClipId) ? '🔗 ' : '';
       return `
-        <div class="clip ${role} ${sel?'selected':''}" style="left:${a.tlStart*S.zoom}px;width:${Math.max(20,dur*S.zoom)}px" data-type="audio" data-id="${a.id}">
-          ${makeWaveHtml(m ? m.wave : null)}
-          <div class="handle l" data-handle="l"></div>
-          <span class="clbl">${esc(m ? m.name : '')}</span>
-          <div class="handle r" data-handle="r"></div>
+        <div class="clip ${role} ${sel?'selected':''} ${linkedSel?'linked-active':''}" style="left:${a.tlStart*S.zoom}px;width:${wPx}px" data-type="audio" data-id="${a.id}">
+          <canvas class="wave-cvs" data-aid="${a.id}"></canvas>
+          <div class="handle l" data-handle="l" title="Drag edge to trim clip"></div>
+          <span class="clbl">${linkedIco}${esc(m ? m.name : '')}  ${fmtShort(dur)}</span>
+          <div class="handle r" data-handle="r" title="Drag edge to trim clip"></div>
+          <div class="clip-vresize" onpointerdown="startTrackHeightResize('audio',event)" title="Drag bottom border with mouse to resize clip bar height"></div>
         </div>`;
     }).join('');
-    lanesHtml += `<div class="lane ${role}" data-lane-kind="audio" data-audio-role="${role}" data-track-id="${tr.id}">${aHtml}</div>`;
+    lanesHtml += `<div class="lane ${role}" data-lane-kind="audio" data-audio-role="${role}" data-track-id="${tr.id}">${aHtml}<div class="lane-vresize" onpointerdown="startTrackHeightResize('audio',event)" title="Drag to resize Audio clip bar height"></div></div>`;
   });
 
   document.getElementById('tlHeaders').innerHTML = hdrHtml;
   document.getElementById('tlLanes').innerHTML = lanesHtml;
+  drawVisibleWaveforms();
   document.getElementById('playhead').style.left = `${S.playhead * S.zoom}px`;
   document.getElementById('tcTot').textContent = fmt(getTotalDuration());
 }
 
 function removeMarker(i) {
+  if (i < 0 || i >= S.markers.length) return;
   pushUndo();
   S.markers.splice(i, 1);
   renderTimeline();
+  toast('Removed marker');
 }
 
 function selectGap(idx) {
@@ -2557,7 +3195,7 @@ function bindPointerDrag(onMove, onEnd) {
 // Playhead Ruler Scrubbing WITH SMART SNAPPING to clip starts, ends, cuts, markers, beats!
 document.getElementById('tlRuler').addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
-  if (e.target.classList.contains('marker-pin')) return;
+  if (e.target.closest('.marker-pin')) return;
   e.preventDefault();
   const move = (ev) => {
     const rect = document.getElementById('tlInner').getBoundingClientRect();
@@ -2579,12 +3217,15 @@ document.getElementById('tlInner').addEventListener('pointerdown', (e) => {
   const id = clipEl.dataset.id;
   const handle = e.target.dataset.handle || null;
 
-  if (S.tool === 'split' && type === 'video') {
+  if (S.tool === 'split' && (type === 'video' || type === 'audio')) {
     const rect = document.getElementById('tlInner').getBoundingClientRect();
     const clickSec = Math.max(0, (e.clientX - rect.left) / S.zoom);
-    const c = S.clips.find(x => x.id === id);
-    if (c) {
-      if (!splitClipAtTime(c, clickSec)) toast('Click farther inside the clip to split');
+    if (type === 'video') {
+      const c = S.clips.find(x => x.id === id);
+      if (c && !splitClipAtTime(c, clickSec)) toast('Click farther inside the clip to split');
+    } else {
+      const a = S.audios.find(x => x.id === id);
+      if (a && !splitAudioAtTime(a, clickSec)) toast('Click farther inside the audio to split');
     }
     return;
   }
@@ -2661,11 +3302,16 @@ document.getElementById('tlInner').addEventListener('pointerdown', (e) => {
       const now = performance.now();
       const doSeek = (now - lastPreviewSync > 70);
       if (doSeek) lastPreviewSync = now;
+      if (S.linkClips && !ev.altKey) syncLinkedAudioFromVideo(c);
       scheduleDragDraw(doSeek);
     };
     bindPointerDrag(onMove, () => {
       showSnapGuide(null);
-      if (moved) { resolveOverlap(c); renderAll(); syncPreviewFrame(true); }
+      if (moved) {
+        resolveOverlap(c);
+        if (S.linkClips && !e.altKey) syncLinkedAudioFromVideo(c);
+        renderAll(); syncPreviewFrame(true); syncAudioTracks(true);
+      }
     });
   } else if (type === 'text') {
     const t = S.texts.find(x => x.id === id);
@@ -2704,14 +3350,15 @@ document.getElementById('tlInner').addEventListener('pointerdown', (e) => {
         pushUndo();
       }
       if (!moved) return;
+      const sp = a.speed || 1;
       if (handle === 'l') {
-        const ns = Math.max(0, Math.min(oe - 0.2, os + dt));
-        a.tlStart = Math.max(0, otl + (ns - os));
-        a.srcStart = ns;
+        const ns = Math.max(0, Math.min(oe - 0.2, os + dt * sp));
+        a.tlStart = Number(Math.max(0, otl + (ns - os) / sp).toFixed(3));
+        a.srcStart = Number(ns.toFixed(3));
       } else if (handle === 'r') {
-        a.srcEnd = Math.max(os + 0.2, Math.min(m ? m.duration : 99999, oe + dt));
+        a.srcEnd = Number(Math.max(os + 0.2, Math.min(m ? m.duration : 99999, oe + dt * sp)).toFixed(3));
       } else {
-        a.tlStart = Math.max(0, Number(snapTime(otl + dt, a.id, true).toFixed(2)));
+        a.tlStart = Math.max(0, Number(snapTime(otl + dt, a.id, true).toFixed(3)));
         const hitLane = findLaneAtY('audio', ev.clientY);
         if (hitLane && hitLane.dataset.trackId) {
           a.trackId = hitLane.dataset.trackId;
@@ -2719,11 +3366,18 @@ document.getElementById('tlInner').addEventListener('pointerdown', (e) => {
           S.sel = { type: a.role, id: a.id };
         }
       }
+      if (S.linkClips && !ev.altKey && a.linkedClipId) syncLinkedVideoFromAudio(a);
       scheduleDragDraw(false);
     };
     bindPointerDrag(onMove, () => {
       showSnapGuide(null);
-      if (moved) { renderAll(); syncAudioTracks(true); }
+      if (moved) {
+        if (S.linkClips && !e.altKey && a.linkedClipId) {
+          const lv = getLinkedVideo(a);
+          if (lv) { resolveOverlap(lv); syncLinkedAudioFromVideo(lv); }
+        }
+        renderAll(); syncPreviewFrame(true); syncAudioTracks(true);
+      }
     });
   }
 });
@@ -2911,14 +3565,14 @@ function getAudioEl(item) {
     const m = getMedia(item.mediaId);
     if (!m) return null;
     el = new Audio(m.url);
-    el.preload = 'auto';
+    el.preload = S.liteMode ? 'metadata' : 'auto';
     audioEls.set(item.id, el);
   }
   return el;
 }
 
 function isVoiceActiveAt(t) {
-  return S.audios.some(a => getAudioTrackRole(a.trackId) === 'voice' && t >= a.tlStart && t <= a.tlStart + (a.srcEnd - a.srcStart));
+  return S.audios.some(a => !a.linkedClipId && getAudioTrackRole(a.trackId) === 'voice' && t >= a.tlStart && t <= a.tlStart + audioDur(a));
 }
 
 function syncAudioTracks(forceSeek = false) {
@@ -2930,13 +3584,15 @@ function syncAudioTracks(forceSeek = false) {
   S.audios.forEach(it => {
     const el = getAudioEl(it);
     if (!el) return;
-    const isVoice = getAudioTrackRole(it.trackId) === 'voice';
-    const dur = it.srcEnd - it.srcStart;
+    const isVoice = !it.linkedClipId && getAudioTrackRole(it.trackId) === 'voice';
+    const sp = it.speed || 1;
+    const dur = audioDur(it);
     const active = S.playhead >= it.tlStart && S.playhead < it.tlStart + dur;
     el.muted = S.muted;
+    el.playbackRate = sp;
     el.volume = Math.max(0, Math.min(1, (it.volume ?? 1) * (!isVoice && duckNow ? 0.35 : 1.0)));
     if (S.playing && active) {
-      const target = it.srcStart + (S.playhead - it.tlStart);
+      const target = it.srcStart + (S.playhead - it.tlStart) * sp;
       if (forceSeek || Math.abs(el.currentTime - target) > 0.25) el.currentTime = target;
       if (el.paused) el.play().catch(() => {});
     } else {
@@ -2968,7 +3624,7 @@ function syncOverlayVideoLayers(hits, forceSeek, duckNow) {
       box.className = 'ov-vid-box';
       const vid = document.createElement('video');
       vid.playsInline = true;
-      vid.preload = 'auto';
+      vid.preload = 'metadata';
       box.appendChild(vid);
       ovLayer.appendChild(box);
       entry = { box, vid, clipId: null };
@@ -2988,7 +3644,7 @@ function syncOverlayVideoLayers(hits, forceSeek, duckNow) {
     entry.box.style.transform = `translate(${px}%, ${py}%) rotate(${rot}deg) scale(${sx}, ${sc})`;
     entry.box.style.opacity = String(clip.opacity ?? 1.0);
     entry.vid.style.filter = buildCssFilter(clip);
-    entry.vid.muted = S.muted;
+    entry.vid.muted = S.muted || hasLinkedAudio(clip.id);
     entry.vid.volume = Math.max(0, Math.min(1, (clip.volume ?? 1) * (duckNow ? 0.35 : 1)));
     entry.vid.playbackRate = clip.speed || 1;
     if (forceSeek || Math.abs(entry.vid.currentTime - srcTime) > 0.25) entry.vid.currentTime = srcTime;
@@ -3010,6 +3666,8 @@ function syncPreviewFrame(forceSeek = false) {
   if (!hit) {
     empty.style.display = S.clips.length ? 'none' : 'grid';
     vb.style.visibility = 'hidden';
+    const bgImg = document.getElementById('bgImg');
+    if (bgImg) bgImg.style.display = 'none';
     mainVid.pause();
     if (!bgVid.paused) bgVid.pause();
     if (!topVid.paused) topVid.pause();
@@ -3024,14 +3682,21 @@ function syncPreviewFrame(forceSeek = false) {
 
   const isVert = S.ratio === '9:16';
   const useBlur = isVert && S.framing === 'blur_stack';
+  const useBlurImg = useBlur && S.liteMode && Boolean(m.thumbUrl);
+  const useBlurVid = useBlur && !useBlurImg;
   const useSplit = isVert && S.framing === 'action_split';
 
   if (activeClipId !== clip.id || mainVid.getAttribute('src') !== m.url) {
     activeClipId = clip.id;
     mainVid.src = m.url;
   }
-  // Only load extra hardware decoders when blur_stack or action_split is active!
-  if (useBlur) {
+  const bgImg = document.getElementById('bgImg');
+  if (bgImg) {
+    bgImg.style.display = useBlurImg ? 'block' : 'none';
+    if (useBlurImg && bgImg.getAttribute('src') !== m.thumbUrl) bgImg.src = m.thumbUrl;
+  }
+  // Only load extra hardware decoders when blur_stack (full mode) or action_split is active!
+  if (useBlurVid) {
     if (bgVid.getAttribute('src') !== m.url) bgVid.src = m.url;
   } else if (bgVid.getAttribute('src')) {
     bgVid.pause(); bgVid.removeAttribute('src'); bgVid.load();
@@ -3042,7 +3707,7 @@ function syncPreviewFrame(forceSeek = false) {
     topVid.pause(); topVid.removeAttribute('src'); topVid.load();
   }
 
-  bgVid.style.display = useBlur ? 'block' : 'none';
+  bgVid.style.display = useBlurVid ? 'block' : 'none';
   topVid.style.display = useSplit ? 'block' : 'none';
   mainVid.style.objectFit = (isVert && S.framing === 'center_crop') ? 'cover' : 'contain';
   if (useSplit) {
@@ -3067,14 +3732,14 @@ function syncPreviewFrame(forceSeek = false) {
   vb.style.transform = `translate(calc(${px}% + ${shX}px), calc(${py}% + ${shY}px)) rotate(${rot}deg) scale(${sx}, ${sy})`;
   vb.style.opacity = String(clip.opacity ?? 1.0);
 
-  mainVid.muted = S.muted;
+  mainVid.muted = S.muted || hasLinkedAudio(clip.id);
   mainVid.volume = Math.max(0, Math.min(1, (clip.volume ?? 1) * (duckNow ? 0.35 : 1)));
   mainVid.playbackRate = clip.speed || 1;
-  if (useBlur) bgVid.playbackRate = clip.speed || 1;
+  if (useBlurVid) bgVid.playbackRate = clip.speed || 1;
   if (useSplit) topVid.playbackRate = clip.speed || 1;
 
   if (forceSeek || Math.abs(mainVid.currentTime - srcTime) > 0.25) mainVid.currentTime = srcTime;
-  if (useBlur && (forceSeek || Math.abs(bgVid.currentTime - srcTime) > 0.25)) bgVid.currentTime = srcTime;
+  if (useBlurVid && (forceSeek || Math.abs(bgVid.currentTime - srcTime) > 0.25)) bgVid.currentTime = srcTime;
   if (useSplit && (forceSeek || Math.abs(topVid.currentTime - srcTime) > 0.25)) topVid.currentTime = srcTime;
 
   document.getElementById('ovVignette').style.display = (fx.vignette || fx.nightVision) ? 'block' : 'none';
@@ -3245,7 +3910,12 @@ function toggleMute() {
 function loopTick() {
   if (!S.playing) return;
   const now = performance.now();
-  const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+  const elapsedMs = now - lastFrameTime;
+  if (S.liteMode && elapsedMs < 30) {
+    rafId = requestAnimationFrame(loopTick);
+    return;
+  }
+  const dt = Math.min(0.1, elapsedMs / 1000);
   lastFrameTime = now;
   S.playhead += dt;
   const tot = getTotalDuration();
@@ -3953,6 +4623,7 @@ window.__onExternalDrop = (res) => {
   const items = res.items || [];
   if (!items.length) return;
 
+  applyPendingMediaUpdates(items);
   S.media.push(...items);
   const cx = (typeof res.clientX === 'number' && (res.clientX > 0 || res.clientY > 0)) ? res.clientX : lastExtDrop.x;
   const cy = (typeof res.clientY === 'number' && (res.clientX > 0 || res.clientY > 0)) ? res.clientY : lastExtDrop.y;

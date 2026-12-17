@@ -1,9 +1,6 @@
-pywebview>=5.0
-customtkinter>=5.2.2
-Pillow>=10.4.0
-opencv-python>=4.10.0
-numpy>=1.26.4
-librosa>=0.10.2
+pywebview>=6.0
+numpy>=2.0.0
+librosa>=1.0.0
 soundfile>=0.12.1
 faster-whisper>=1.1.0
 google-genai>=3.0.0

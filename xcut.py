@@ -1,3 +1,4 @@
+import base64
 import copy
 import json
 import math
@@ -33,7 +34,7 @@ except Exception:
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".flv", ".wmv"}
 AUDIO_EXTS = {".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg", ".opus", ".wma"}
 
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 GITHUB_REPO = "Lasith26/XCut"
 RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
@@ -91,11 +92,18 @@ TRANSITIONS = {
 }
 
 
-def run_cmd(cmd, cwd=None):
+_LOW_PRIO = (0x00004000 if os.name == "nt" else 0)  # BELOW_NORMAL_PRIORITY_CLASS on Windows
+
+
+def run_cmd(cmd, cwd=None, low_prio=False):
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    if low_prio and os.name == "nt":
+        flags |= _LOW_PRIO
+    preexec = (lambda: os.nice(10)) if (low_prio and os.name != "nt" and hasattr(os, "nice")) else None
     return subprocess.run(
         cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, encoding="utf-8", errors="replace",
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        creationflags=flags, preexec_fn=preexec,
     )
 
 
@@ -148,27 +156,35 @@ def probe_media(path: str) -> dict:
     return meta
 
 
-def extract_waveform(path: str, bins: int = 96) -> list:
+def extract_waveform(path: str, bins: int = 2400) -> list:
     try:
+        bins = max(120, min(6000, int(bins or 2400)))
+        flags = subprocess.CREATE_NO_WINDOW | _LOW_PRIO if os.name == "nt" else 0
+        preexec = (lambda: os.nice(10)) if (os.name != "nt" and hasattr(os, "nice")) else None
         res = subprocess.run(
-            ["ffmpeg", "-v", "error", "-t", "600", "-i", path, "-vn", "-ac", "1", "-ar", "2000", "-f", "s16le", "-"],
+            ["ffmpeg", "-v", "error", "-threads", "2", "-t", "1800", "-i", path, "-vn", "-ac", "1", "-ar", "6000", "-f", "s16le", "-"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            creationflags=flags, preexec_fn=preexec,
         )
         raw = res.stdout
         if len(raw) < 4:
-            return [0.2] * bins
-        pcm = np.frombuffer(raw, dtype=np.int16).astype(np.float32)
+            return [0.15] * bins
+        pcm = np.abs(np.frombuffer(raw, dtype=np.int16).astype(np.float32))
         if pcm.size < bins:
-            return [0.25] * bins
-        chunks = np.array_split(pcm, bins)
-        rms = np.array([float(np.sqrt(np.mean(c * c))) for c in chunks], dtype=np.float32)
-        peak = float(np.max(rms)) if rms.size else 1.0
-        if peak < 1e-4:
-            return [0.05] * bins
-        return [round(float(x), 3) for x in np.clip(rms / peak, 0.05, 1.0)]
+            return [0.2] * bins
+        trim_len = (pcm.size // bins) * bins
+        if trim_len >= bins:
+            peaks = pcm[:trim_len].reshape(bins, -1).max(axis=1)
+        else:
+            peaks = np.array([float(np.max(c)) for c in np.array_split(pcm, bins)], dtype=np.float32)
+        hi = float(np.percentile(peaks, 99.4)) if peaks.size else 1.0
+        peak = max(hi, float(np.max(peaks)) * 0.85) if peaks.size else 1.0
+        if peak < 1e-3:
+            return [0.03] * bins
+        env = np.power(np.clip(peaks / peak, 0.0, 1.0), 0.72)
+        return [round(float(x), 3) for x in np.clip(env, 0.03, 1.0)]
     except Exception:
-        return [0.25] * bins
+        return [0.2] * min(bins, 120)
 
 
 def extract_thumbnail(path: str, out_jpg: Path, duration: float, hw_decode: str = "") -> bool:
@@ -177,10 +193,31 @@ def extract_thumbnail(path: str, out_jpg: Path, duration: float, hw_decode: str 
     if hw_decode:
         cmd += ["-hwaccel", "auto"]
     cmd += ["-ss", f"{ss:.2f}", "-noaccurate_seek", "-i", path, "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "6", str(out_jpg)]
-    res = run_cmd(cmd)
+    res = run_cmd(cmd, low_prio=True)
     if (res.returncode != 0 or not out_jpg.exists()) and hw_decode:
-        res = run_cmd(["ffmpeg", "-y", "-ss", f"{ss:.2f}", "-i", path, "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "6", str(out_jpg)])
+        res = run_cmd(["ffmpeg", "-y", "-ss", f"{ss:.2f}", "-i", path, "-frames:v", "1", "-vf", "scale=320:-2", "-q:v", "6", str(out_jpg)], low_prio=True)
     return res.returncode == 0 and out_jpg.exists()
+
+
+def extract_filmstrip(path: str, out_jpg: Path, duration: float, count: int = 24, hw_decode: str = "") -> bool:
+    dur = max(0.4, float(duration or 1.0))
+    count = max(8, min(32, int(count)))
+    fps_val = (count + 0.6) / dur
+    vf = f"fps={fps_val:.5f},scale=96:54:force_original_aspect_ratio=increase,crop=96:54,tile={count}x1"
+    cmds = []
+    if dur >= 8.0:
+        cmds.append(["ffmpeg", "-y", "-skip_frame", "nokey", "-threads", "2", "-i", path, "-frames:v", "1", "-vf", vf, "-q:v", "6", str(out_jpg)])
+    c2 = ["ffmpeg", "-y", "-threads", "2"]
+    if hw_decode:
+        c2 += ["-hwaccel", "auto"]
+    c2 += ["-i", path, "-frames:v", "1", "-vf", vf, "-q:v", "6", str(out_jpg)]
+    cmds.append(c2)
+    cmds.append(["ffmpeg", "-y", "-threads", "2", "-i", path, "-frames:v", "1", "-vf", vf, "-q:v", "6", str(out_jpg)])
+    for cmd in cmds:
+        res = run_cmd(cmd, low_prio=True)
+        if res.returncode == 0 and out_jpg.exists() and out_jpg.stat().st_size > 200:
+            return True
+    return False
 
 
 class DiscordRPC:
@@ -732,14 +769,16 @@ class MediaHandler(BaseHTTPRequestHandler):
                 pass
             return
 
-        if path_only.startswith("/thumb/"):
-            mid = path_only[len("/thumb/"):]
+        if path_only.startswith("/thumb/") or path_only.startswith("/filmstrip/"):
+            is_strip = path_only.startswith("/filmstrip/")
+            mid = path_only[len("/filmstrip/" if is_strip else "/thumb/"):]
+            key = "stripPath" if is_strip else "thumbPath"
             with MEDIA_LOCK:
                 info = MEDIA_FILES.get(mid)
-            if not info or not info.get("thumbPath") or not os.path.exists(info["thumbPath"]):
+            if not info or not info.get(key) or not os.path.exists(info[key]):
                 self.send_error(404)
                 return
-            data = Path(info["thumbPath"]).read_bytes()
+            data = Path(info[key]).read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
             self.send_header("Content-Length", str(len(data)))
@@ -825,6 +864,7 @@ class BridgeAPI:
             "done": False, "error": "", "filePath": "",
         }
         self._rpc = DiscordRPC()
+        self._bg_pool = ThreadPoolExecutor(max_workers=2)
         cfg = self._load_config()
         if cfg.get("discord_rpc_enabled") and cfg.get("discord_client_id"):
             threading.Thread(
@@ -854,20 +894,48 @@ class BridgeAPI:
             defaults["discord_client_id"] = DEFAULT_DISCORD_CLIENT_ID
         return defaults
 
-    def _schedule_waveform(self, mid: str, path: str):
+    def _schedule_waveform(self, mid: str, path: str, duration: float = 60.0):
+        bins = min(6000, max(480, int(round(max(1.0, duration) * 24))))
+
         def _run():
-            wave = extract_waveform(path, 96)
+            wave = extract_waveform(path, bins)
+            wave_b64 = base64.b64encode(bytes(max(0, min(255, int(round(x * 255)))) for x in wave)).decode("ascii")
             with MEDIA_LOCK:
                 info = MEDIA_FILES.get(mid)
                 if not info:
                     return
                 info["wave"] = wave
+                info["waveB64"] = wave_b64
             if self._window:
                 try:
-                    self._window.evaluate_js(f"window.__onMediaWaveform && window.__onMediaWaveform({json.dumps(mid)}, {json.dumps(wave)})")
+                    self._window.evaluate_js(f"window.__onMediaWaveform && window.__onMediaWaveform({json.dumps(mid)}, {json.dumps(wave_b64)})")
                 except Exception:
                     pass
-        threading.Thread(target=_run, daemon=True).start()
+        self._bg_pool.submit(_run)
+
+    def _schedule_filmstrip(self, mid: str, path: str, duration: float):
+        count = 28 if duration >= 30.0 else 16
+
+        def _run():
+            sp = TEMP_DIR / f"{mid}_strip.jpg"
+            if not extract_filmstrip(path, sp, duration, count, self._hw_decode):
+                return
+            strip_url = f"http://127.0.0.1:{self._port}/filmstrip/{mid}"
+            with MEDIA_LOCK:
+                info = MEDIA_FILES.get(mid)
+                if not info:
+                    return
+                info["stripPath"] = str(sp)
+                info["stripUrl"] = strip_url
+                info["stripCount"] = count
+            if self._window:
+                try:
+                    self._window.evaluate_js(
+                        f"window.__onMediaFilmstrip && window.__onMediaFilmstrip({json.dumps(mid)}, {json.dumps(strip_url)}, {count})"
+                    )
+                except Exception:
+                    pass
+        self._bg_pool.submit(_run)
 
     def _register_media(self, path: str, kind: str, forced_id: str = None, async_wave: bool = True) -> dict:
         meta = probe_media(path)
@@ -879,25 +947,34 @@ class BridgeAPI:
                 thumb_path = str(tp)
         has_wave = (kind == "audio" or meta["hasAudio"])
         if has_wave and not async_wave:
-            wave = extract_waveform(path, 96)
+            bins = min(6000, max(480, int(round(max(1.0, meta["duration"]) * 24))))
+            wave = extract_waveform(path, bins)
+            wave_b64 = base64.b64encode(bytes(max(0, min(255, int(round(x * 255)))) for x in wave)).decode("ascii")
         elif has_wave:
-            wave = [0.18] * 48
+            wave = [0.18] * 64
+            wave_b64 = ""
         else:
-            wave = [0.05] * 48
+            wave = [0.04] * 64
+            wave_b64 = ""
 
         info = {
             "id": mid, "kind": kind, "name": Path(path).name, "path": path,
             "duration": round(meta["duration"], 3), "width": meta["width"], "height": meta["height"],
-            "hasAudio": meta["hasAudio"], "thumbPath": thumb_path,
+            "hasAudio": meta["hasAudio"], "thumbPath": thumb_path, "stripPath": None,
             "url": f"http://127.0.0.1:{self._port}/media/{mid}",
             "thumbUrl": f"http://127.0.0.1:{self._port}/thumb/{mid}" if thumb_path else "",
+            "stripUrl": "",
+            "stripCount": 0,
             "wave": wave,
+            "waveB64": wave_b64,
         }
         with MEDIA_LOCK:
             MEDIA_FILES[mid] = info
         if has_wave and async_wave:
-            self._schedule_waveform(mid, path)
-        return {k: v for k, v in info.items() if k != "thumbPath"}
+            self._schedule_waveform(mid, path, meta["duration"])
+        if kind == "video" and async_wave:
+            self._schedule_filmstrip(mid, path, meta["duration"])
+        return {k: v for k, v in info.items() if k not in ("thumbPath", "stripPath") and not (async_wave and k == "wave" and wave_b64)}
 
     def _register_many(self, entries: list) -> tuple:
         """Register [(path, kind, forced_id), ...] in parallel for fast multi-file import."""
@@ -1078,8 +1155,8 @@ class BridgeAPI:
             return dict(self._upd_state)
 
     def _update_download_worker(self, url: str, safe_name: str):
-        is_archive = os.name != "nt" and not safe_name.lower().endswith(".appimage")
-        dl_dir = (Path.home() / "Downloads") if (is_archive and (Path.home() / "Downloads").is_dir()) else Path(tempfile.gettempdir())
+        is_linux = os.name != "nt"
+        dl_dir = (Path.home() / "Downloads") if (is_linux and (Path.home() / "Downloads").is_dir()) else Path(tempfile.gettempdir())
         dest = dl_dir / safe_name
         try:
             with requests.get(
@@ -1158,13 +1235,28 @@ class BridgeAPI:
                 info = MEDIA_FILES.pop(mid, None)
                 if info:
                     removed.append(mid)
-                    tp = info.get("thumbPath")
-                    if tp and os.path.exists(tp):
-                        try:
-                            os.remove(tp)
-                        except OSError:
-                            pass
+                    for pkey in ("thumbPath", "stripPath"):
+                        tp = info.get(pkey)
+                        if tp and os.path.exists(tp):
+                            try:
+                                os.remove(tp)
+                            except OSError:
+                                pass
         return {"removed": removed}
+
+    def refresh_media_visuals(self, media_ids: list = None) -> dict:
+        out = {}
+        wanted = set(media_ids) if media_ids else None
+        with MEDIA_LOCK:
+            for mid, info in MEDIA_FILES.items():
+                if wanted is not None and mid not in wanted:
+                    continue
+                out[mid] = {
+                    "stripUrl": info.get("stripUrl", ""),
+                    "stripCount": info.get("stripCount", 0),
+                    "waveB64": info.get("waveB64", ""),
+                }
+        return out
 
     def save_project(self, project: dict, current_path: str = "", save_as: bool = False) -> dict:
         try:
@@ -1523,11 +1615,16 @@ class BridgeAPI:
                 key=lambda t: (t_track_order.get(t.get("trackId"), 0), float(t.get("start", 0))),
             )
 
+            linked_video_ids = set()
             if proj.get("audios") is not None:
                 bgms, voices = [], []
                 for a in proj.get("audios", []):
-                    role = a_track_roles.get(a.get("trackId"), a.get("role", "bgm"))
-                    (voices if role == "voice" else bgms).append(a)
+                    if a.get("linkedClipId"):
+                        linked_video_ids.add(a["linkedClipId"])
+                        bgms.append(a)
+                    else:
+                        role = a_track_roles.get(a.get("trackId"), a.get("role", "bgm"))
+                        (voices if role == "voice" else bgms).append(a)
             else:
                 bgms = proj.get("bgms", [])
                 voices = proj.get("voices", [])
@@ -1643,7 +1740,7 @@ class BridgeAPI:
                 fx_str = ("," + ",".join(fx_chain)) if fx_chain else ""
                 fc.append(f"{v_lbl}format=yuv420p{fx_str},fps={fps},setsar=1,format=yuv420p,settb=AVTB[v{i}]")
 
-                if info["hasAudio"] and vol > 0.005:
+                if info["hasAudio"] and vol > 0.005 and c.get("id") not in linked_video_ids:
                     fc.append(f"[{inp_i}:a]atrim=start={st:.3f}:end={en:.3f},asetpts=PTS-STARTPTS,{build_atempo_chain(sp)},volume={vol:.2f},aresample=48000,aformat=channel_layouts=stereo[a{i}]")
                 else:
                     fc.append(f"anullsrc=r=48000:cl=stereo:d={out_dur:.3f}[a{i}]")
@@ -1752,7 +1849,7 @@ class BridgeAPI:
                 fc.append(f"{v_curr}[ov{k}]overlay=x={ox}:y={oy}:enable='between(t,{tl_st:.3f},{tl_end:.3f})':eof_action=pass,fps={fps},setsar=1,format=yuv420p,settb=AVTB[ovm{k}]")
                 v_curr = f"[ovm{k}]"
 
-                if info["hasAudio"] and vol > 0.005:
+                if info["hasAudio"] and vol > 0.005 and c.get("id") not in linked_video_ids:
                     delay_ms = int(round(tl_st * 1000))
                     fc.append(f"[{inp_i}:a]atrim=start={st:.3f}:end={en:.3f},asetpts=PTS-STARTPTS,{build_atempo_chain(sp)},volume={vol:.2f},aresample=48000,aformat=channel_layouts=stereo,adelay={delay_ms}|{delay_ms},apad=whole_dur={total_dur:.3f},atrim=0:{total_dur:.3f}[ova{k}]")
                     ov_audio_parts.append(f"[ova{k}]")
@@ -1779,9 +1876,10 @@ class BridgeAPI:
             bed_parts = [a_curr] + ov_audio_parts
             for j, (inp_i, a, info) in enumerate(bgm_inputs):
                 ast, aen = max(0.0, float(a.get("srcStart", 0))), min(float(info["duration"]), float(a.get("srcEnd", info["duration"])))
+                sp = max(0.25, min(4.0, float(a.get("speed", 1.0))))
                 delay_ms = int(round(max(0.0, float(a.get("tlStart", 0))) * 1000))
                 vol = max(0.0, min(2.0, float(a.get("volume", 0.35))))
-                fc.append(f"[{inp_i}:a]atrim=start={ast:.3f}:end={aen:.3f},asetpts=PTS-STARTPTS,volume={vol:.2f},aresample=48000,aformat=channel_layouts=stereo,adelay={delay_ms}|{delay_ms},apad=whole_dur={total_dur:.3f},atrim=0:{total_dur:.3f}[bgm{j}]")
+                fc.append(f"[{inp_i}:a]atrim=start={ast:.3f}:end={aen:.3f},asetpts=PTS-STARTPTS,{build_atempo_chain(sp)},volume={vol:.2f},aresample=48000,aformat=channel_layouts=stereo,adelay={delay_ms}|{delay_ms},apad=whole_dur={total_dur:.3f},atrim=0:{total_dur:.3f}[bgm{j}]")
                 bed_parts.append(f"[bgm{j}]")
 
             if len(bed_parts) == 1:

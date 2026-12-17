@@ -1,6 +1,6 @@
 # Maintainer: TationX / Lasith26
 pkgname=xcut
-pkgver=1.0.1
+pkgver=1.0.2
 pkgrel=1
 pkgdesc="XCut — Desktop 4K Video Editor for Shorts & Gaming Edits (by TationX)"
 arch=('any')
@@ -39,11 +39,18 @@ package() {
 #!/usr/bin/env bash
 set -euo pipefail
 VENV_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/xcut/venv"
+REQ_STAMP="$VENV_DIR/.req_sha256"
+CUR_HASH="$(sha256sum /opt/xcut/requirements.txt | awk '{print $1}')"
 if [ ! -x "$VENV_DIR/bin/python" ]; then
   echo "First-time setup: initializing XCut Python environment..."
   python -m venv --system-site-packages "$VENV_DIR"
   "$VENV_DIR/bin/pip" install --upgrade pip
   "$VENV_DIR/bin/pip" install -r /opt/xcut/requirements.txt
+  echo "$CUR_HASH" > "$REQ_STAMP"
+elif [ ! -f "$REQ_STAMP" ] || [ "$(cat "$REQ_STAMP")" != "$CUR_HASH" ]; then
+  echo "Updating XCut Python dependencies..."
+  "$VENV_DIR/bin/pip" install -r /opt/xcut/requirements.txt
+  echo "$CUR_HASH" > "$REQ_STAMP"
 fi
 if [ "${XDG_SESSION_TYPE:-}" = "wayland" ] && [ -e /proc/driver/nvidia/version ]; then
   export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"

@@ -42,16 +42,25 @@ Output installer: `installer_out\XCut-Setup.exe` (upload this file to **GitHub R
    ./run_xcut_linux.sh
    ```
 
-### Build Native CachyOS Package or Standalone Linux Archive
+### Build Native CachyOS Package, AppImage, or Linux Archive
+- **Ubuntu / Generic Linux self-contained AppImage (`XCut-x86_64.AppImage`)** *(recommended for Ubuntu clients — bundles FFmpeg, GTK3, and WebKit2GTK)*:
+  ```bash
+  chmod +x XCut-x86_64.AppImage
+  ./XCut-x86_64.AppImage
+  ```
+  Or build it on Linux via:
+  ```bash
+  ./build_appimage.sh
+  ```
 - **Arch / CachyOS native package (`makepkg`)**:
   ```bash
   makepkg -si
   ```
-- **Standalone Linux release archive (`XCut-Linux-x86_64.tar.gz`)**:
+- **Standalone Linux tarball (`XCut-Linux-x86_64.tar.gz`)**:
   ```bash
   ./build_linux.sh
   ```
-  Upload `installer_out/XCut-Linux-x86_64.tar.gz` to **GitHub Releases** alongside `XCut-Setup.exe`.
+  GitHub Actions automatically builds `XCut-Setup.exe`, `XCut-x86_64.AppImage`, `XCut-Linux-x86_64.tar.gz`, and `xcut-*-any.pkg.tar.zst` on every `v*` tag or manual workflow run.
 
 ## License
 MIT License — see [LICENSE](LICENSE).
