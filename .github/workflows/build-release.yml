@@ -147,11 +147,28 @@ jobs:
 
       - name: Build Android APK
         run: |
+          KEYSTORE_FILE="/tmp/xcut-release.jks"
+          rm -f "$KEYSTORE_FILE"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE_FILE" \
+            -storepass "xcutrelease" \
+            -keypass "xcutrelease" \
+            -alias "xcut" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=XCut, OU=TationX, O=TationX, C=US"
+          export XCUT_KEYSTORE_PATH="$KEYSTORE_FILE"
+          export XCUT_KEYSTORE_PASS="xcutrelease"
+          export XCUT_KEY_ALIAS="xcut"
+          export XCUT_KEY_PASS="xcutrelease"
           cd android
-          gradle assembleDebug --no-daemon
+          gradle assembleRelease --no-daemon
           cd ..
           mkdir -p installer_out
-          cp android/app/build/outputs/apk/debug/app-debug.apk installer_out/XCut-Android.apk
+          cp android/app/build/outputs/apk/release/app-release.apk installer_out/XCut-Android.apk
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name apksigner | sort -V | tail -n1)"
+          if [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs installer_out/XCut-Android.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

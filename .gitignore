@@ -43,6 +43,9 @@ android/build/
 android/local.properties
 android/app/src/main/assets/
 android/app/src/main/res/drawable/ic_xcut_logo.png
+android/app/src/main/res/drawable-nodpi/ic_xcut_logo.png
+*.jks
+*.keystore
 
 # OS / Editor
 .DS_Store
