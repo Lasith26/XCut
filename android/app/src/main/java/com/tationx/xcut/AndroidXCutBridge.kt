@@ -36,7 +36,7 @@ class AndroidXCutBridge(
     private val port: Int
 ) {
     companion object {
-        const val APP_VERSION = "1.0.2"
+        const val APP_VERSION = "1.0.3"
         const val GITHUB_REPO = "Lasith26/XCut"
         const val RELEASES_URL = "https://github.com/$GITHUB_REPO/releases"
         const val LATEST_RELEASE_API = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"

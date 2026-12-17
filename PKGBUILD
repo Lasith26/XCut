@@ -1,6 +1,6 @@
 # Maintainer: TationX / Lasith26
 pkgname=xcut
-pkgver=1.0.2
+pkgver=1.0.3
 pkgrel=1
 pkgdesc="XCut — Desktop 4K Video Editor for Shorts & Gaming Edits (by TationX)"
 arch=('any')

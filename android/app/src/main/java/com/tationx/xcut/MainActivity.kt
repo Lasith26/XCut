@@ -2,21 +2,24 @@ package com.tationx.xcut
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
-import android.view.View
-import android.view.WindowInsets
-import android.view.WindowInsetsController
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import java.io.File
 import java.util.concurrent.CompletableFuture
 
@@ -30,7 +33,6 @@ class MainActivity : AppCompatActivity() {
     private var pendingMultiPick: CompletableFuture<List<Uri>>? = null
     private var pendingOpenDoc: CompletableFuture<Uri?>? = null
     private var pendingCreateDoc: CompletableFuture<Uri?>? = null
-    private var isFullscreen = false
 
     private val pickMultipleLauncher =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -57,8 +59,30 @@ class MainActivity : AppCompatActivity() {
         server = LocalMediaServer(applicationContext)
         val port = server.start()
 
-        webView = WebView(this)
-        setContentView(webView)
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#0F0F11"))
+        }
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.parseColor("#0F0F11"))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        root.addView(webView)
+        setContentView(root)
+
+        WindowCompat.getInsetsController(window, root)?.apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
         webView.settings.apply {
             javaScriptEnabled = true
@@ -67,7 +91,11 @@ class MainActivity : AppCompatActivity() {
             allowFileAccess = true
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             useWideViewPort = true
-            loadWithOverviewMode = true
+            loadWithOverviewMode = false
+            textZoom = 100
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
         }
 
         bridge = AndroidXCutBridge(this, server, port)
@@ -86,8 +114,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         onBackPressedDispatcher.addCallback(this) {
-            if (isFullscreen) toggleFullscreen()
-            else moveTaskToBack(true)
+            webView.evaluateJavascript("window.__handleAndroidBack && window.__handleAndroidBack()") { res ->
+                if (res != "true") moveTaskToBack(true)
+            }
         }
 
         webView.loadUrl("http://127.0.0.1:$port/")
@@ -148,25 +177,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun toggleFullscreen() {
-        runOnUiThread {
-            isFullscreen = !isFullscreen
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                val ctrl = window.insetsController ?: return@runOnUiThread
-                if (isFullscreen) {
-                    ctrl.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-                    ctrl.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                } else {
-                    ctrl.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = if (isFullscreen) {
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                } else {
-                    View.SYSTEM_UI_FLAG_VISIBLE
-                }
-            }
-        }
+        // Keep Android windowed with normal system status/navigation bars visible.
     }
 
     override fun onDestroy() {

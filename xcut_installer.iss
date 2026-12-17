@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8D6E4A2F-5C91-4B3C-A7E2-71F9B4E20911}
 AppName=XCut
-AppVersion=1.0.2
+AppVersion=1.0.3
 AppPublisher=TationX
 DefaultDirName={localappdata}\Programs\XCut
 DefaultGroupName=XCut

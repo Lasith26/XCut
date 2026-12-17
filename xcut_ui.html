@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>XCut — TationX Video Editor</title>
 <link rel="icon" type="image/png" href="/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -370,30 +371,195 @@
   ::-webkit-scrollbar-track { background: var(--bg0); }
   ::-webkit-scrollbar-thumb { background: #353542; border-radius: 99px; }
 
-  /* Android Touch & Landscape Tablet / Portrait Phone Responsive Layout */
+  /* Android Touch & CapCut-Style Mobile UI (body.platform-android) */
   .clip, .handle, .clip-vresize, .lane-vresize, .tl-splitter, .tl-ruler, .ov-text { touch-action: none; }
+  .mob-only, .mob-sheet-bar, .mob-edit-strip, .mob-dock, .mob-backdrop { display: none; }
   @media (pointer: coarse) {
-    .handle { width: 16px; }
+    .handle { width: 18px; }
     .clip-vresize, .lane-vresize { height: 10px; }
-    .marker-pin { width: 20px; height: 26px; }
-    .marker-pin .mk-x { display: block; right: -12px; width: 15px; height: 15px; line-height: 15px; }
+    .marker-pin { width: 22px; height: 28px; }
+    .marker-pin .mk-x { display: block; right: -12px; width: 16px; height: 16px; line-height: 16px; }
   }
-  @media (max-width: 1024px) {
-    .topbar { overflow-x: auto; gap: 5px; }
-    .proj-name { width: 120px; }
-    .left-pane { width: 256px; min-width: 210px; }
-    .rail { width: 46px; }
-    .right-pane { width: 224px; min-width: 195px; }
-    .tl-headers { width: 88px; }
-    .timeline-pane { height: 230px; min-height: 150px; }
+
+  body.platform-android { font-size: 13px; }
+  body.platform-android .app { width: 100%; height: 100%; }
+  body.platform-android .mob-only { display: inline-flex; align-items: center; justify-content: center; }
+  body.platform-android #projName,
+  body.platform-android #gpuBadge,
+  body.platform-android #liteBadge,
+  body.platform-android #autosaveBadge,
+  body.platform-android #rpcBtn,
+  body.platform-android #fsBtn,
+  body.platform-android #openProjBtn,
+  body.platform-android #saveProjBtn,
+  body.platform-android #saveAsProjBtn,
+  body.platform-android .tl-splitter,
+  body.platform-android .tl-bar { display: none !important; }
+
+  body.platform-android .topbar {
+    height: 50px; padding: 0 8px; gap: 6px; overflow: hidden;
   }
-  @media (max-width: 720px) and (orientation: portrait) {
-    .upper { flex-direction: column; overflow-y: auto; }
-    .center-pane { min-height: 210px; min-width: 0; flex: 1 0 210px; order: 1; }
-    .left-pane { width: 100%; min-width: 0; max-height: 180px; border-right: none; border-top: 1px solid var(--bd); order: 2; }
-    .right-pane { width: 100%; min-width: 0; max-height: 165px; border-left: none; border-top: 1px solid var(--bd); order: 3; }
-    .timeline-pane { height: 220px; }
+  body.platform-android .topbar button {
+    min-height: 36px; padding: 0 10px; font-size: 12.5px; border-radius: 8px;
   }
+  body.platform-android .topbar .seg { padding: 2px; }
+  body.platform-android .topbar .seg button { min-height: 30px; padding: 0 8px; font-size: 12px; }
+  body.platform-android .topbar button.primary {
+    padding: 0 14px; border-radius: 99px; font-weight: 800; font-size: 13px;
+  }
+  body.platform-android .brand span { font-size: 15px; }
+  body.platform-android .brand .badge { display: none; }
+
+  body.platform-android .transport {
+    height: 46px; padding: 0 8px; gap: 6px; justify-content: space-between;
+  }
+  body.platform-android .transport button { min-height: 34px; min-width: 34px; padding: 0 8px; font-size: 13px; border-radius: 8px; }
+  body.platform-android .transport .play-btn { width: 38px; height: 38px; font-size: 15px; border-radius: 50%; }
+  body.platform-android .transport .tc { min-width: 0; font-size: 11.5px; }
+  body.platform-android .transport .chk { display: none; }
+
+  body.platform-android .mob-edit-strip {
+    display: flex; align-items: center; gap: 6px; padding: 5px 8px; height: 44px;
+    background: var(--bg1); border-top: 1px solid var(--bd); border-bottom: 1px solid var(--bd);
+    overflow-x: auto; flex-shrink: 0; -webkit-overflow-scrolling: touch;
+  }
+  body.platform-android .mob-edit-strip button {
+    flex-shrink: 0; min-height: 32px; padding: 0 11px; border-radius: 99px;
+    background: var(--bg2); border: 1px solid var(--bd); color: var(--txt);
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  body.platform-android .mob-edit-strip button.active {
+    background: rgba(0,194,184,0.18); border-color: var(--teal); color: var(--teal);
+  }
+  body.platform-android .mob-edit-strip button.danger { background: #5a2225; border-color: #8f3439; color: #ffd4d6; }
+
+  body.platform-android .tl-headers { width: 48px; }
+  body.platform-android .tl-th { padding: 0 3px; font-size: 9.5px; }
+  body.platform-android .tl-th .tl-th-sub { display: none; }
+  body.platform-android .tl-th button.lbtn { width: 18px; height: 18px; font-size: 12px; }
+  body.platform-android .handle { width: 22px; }
+  body.platform-android .clip.selected .handle { background: rgba(0, 229, 217, 0.52); }
+  body.platform-android .playhead { width: 2.5px; }
+  body.platform-android .playhead::before { left: -8px; border-left-width: 9px; border-right-width: 9px; border-top-width: 11px; }
+
+  body.platform-android .mcard img { height: 84px; }
+  body.platform-android .mcard .mname { font-size: 11.5px; padding: 6px; }
+  body.platform-android .mcard .madd { width: 30px; height: 30px; font-size: 18px; top: 5px; right: 5px; }
+  body.platform-android .mcard .mdel { display: grid; width: 26px; height: 26px; font-size: 13px; top: 5px; left: 5px; }
+  body.platform-android .drawer button,
+  body.platform-android .insp-body button,
+  body.platform-android .modal button,
+  body.platform-android .modal select,
+  body.platform-android .modal input:not([type="range"]):not([type="checkbox"]) {
+    min-height: 38px; font-size: 13px;
+  }
+  body.platform-android .pcard { padding: 10px 8px; font-size: 12px; }
+  body.platform-android .drawer-title { font-size: 13.5px; }
+  body.platform-android .insp-tabs button { min-height: 40px; font-size: 12.5px; }
+  body.platform-android .field label { font-size: 12.5px; }
+  body.platform-android .field input[type="range"] { height: 28px; }
+
+  body.platform-android .mob-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.52); z-index: 65;
+  }
+  body.platform-android.mob-sheet-drawer .mob-backdrop,
+  body.platform-android.mob-sheet-insp .mob-backdrop { display: block; }
+
+  body.platform-android .mob-sheet-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; background: var(--bg0); border-bottom: 1px solid var(--bd);
+    flex-shrink: 0;
+  }
+  body.platform-android .mob-sheet-bar b { font-size: 13.5px; color: var(--teal); }
+  body.platform-android .mob-sheet-bar button { min-height: 32px; padding: 0 12px; font-size: 12.5px; font-weight: 700; border-radius: 99px; }
+
+  body.platform-android .modal { width: 94vw; max-height: 88vh; overflow-y: auto; padding: 14px; gap: 10px; }
+  body.platform-android .exp-grid { flex-direction: column; }
+  body.platform-android .exp-preview-box { width: 100%; }
+  body.platform-android #expCanvas { max-height: 180px; }
+
+  /* Portrait Mobile (CapCut-style: Preview top, Timeline mid, Dock bottom, Slide-up sheet) */
+  @media (orientation: portrait) {
+    body.platform-android .upper { flex: 1 1 39%; min-height: 165px; flex-direction: column; border-bottom: none; }
+    body.platform-android .center-pane { flex: 1; min-width: 0; min-height: 165px; }
+    body.platform-android .stage-wrap { padding: 6px 8px; }
+    body.platform-android .timeline-pane { flex: 1.08 1 42%; height: auto; min-height: 165px; --vh: 64px; --ah: 50px; --th: 38px; }
+    body.platform-android .left-pane,
+    body.platform-android .right-pane { display: none !important; }
+    body.platform-android .left-pane .rail { display: none !important; }
+
+    body.platform-android.mob-sheet-drawer .left-pane {
+      display: flex !important; flex-direction: column;
+      position: fixed; left: 0; right: 0; bottom: 62px; height: 54vh; width: 100%; min-width: 0;
+      z-index: 70; border: none; border-top: 2px solid var(--teal); border-radius: 14px 14px 0 0;
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.75); overflow: hidden;
+    }
+    body.platform-android.mob-sheet-insp .right-pane {
+      display: flex !important; flex-direction: column;
+      position: fixed; left: 0; right: 0; bottom: 62px; height: 54vh; width: 100%; min-width: 0;
+      z-index: 70; border: none; border-top: 2px solid var(--teal); border-radius: 14px 14px 0 0;
+      box-shadow: 0 -10px 30px rgba(0,0,0,0.75); overflow: hidden;
+    }
+
+    body.platform-android .mob-dock {
+      display: flex; align-items: center; gap: 4px; height: 62px; padding: 4px 6px;
+      background: var(--bg0); border-top: 1px solid var(--bd);
+      overflow-x: auto; flex-shrink: 0; z-index: 75; -webkit-overflow-scrolling: touch;
+    }
+    body.platform-android .mob-dock button {
+      flex: 1 0 60px; height: 52px; border-radius: 10px; background: transparent;
+      color: var(--mut); display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; font-size: 11px; font-weight: 600; padding: 2px 4px;
+    }
+    body.platform-android .mob-dock button .ico { font-size: 19px; line-height: 1; }
+    body.platform-android .mob-dock button.active {
+      background: rgba(0,194,184,0.16); color: var(--teal);
+    }
+  }
+
+  /* Landscape Mobile / Tablet (CapCut Tablet-style: Left Rail + Wide Preview, Timeline Bottom, Slide-over Drawer) */
+  @media (orientation: landscape) {
+    body.platform-android .topbar { height: 44px; }
+    body.platform-android .upper { flex: 1 1 52%; min-height: 145px; position: relative; }
+    body.platform-android .left-pane {
+      width: 68px; min-width: 68px; border-right: 1px solid var(--bd);
+    }
+    body.platform-android .left-pane .rail { width: 68px; overflow-y: auto; gap: 2px; }
+    body.platform-android .left-pane .rail button { min-height: 48px; padding: 6px 4px; font-size: 10.5px; }
+    body.platform-android .left-pane .rail button .ico { font-size: 17px; }
+    body.platform-android .left-pane .drawer,
+    body.platform-android .left-pane .mob-sheet-bar,
+    body.platform-android .right-pane { display: none !important; }
+    body.platform-android .center-pane { flex: 1; min-width: 0; }
+    body.platform-android .stage-wrap { padding: 4px 8px; }
+    body.platform-android .transport { height: 40px; }
+    body.platform-android .mob-edit-strip { height: 38px; padding: 3px 8px; }
+    body.platform-android .timeline-pane { height: 40vh; min-height: 130px; --vh: 52px; --ah: 42px; --th: 32px; }
+
+    body.platform-android.mob-sheet-drawer .left-pane .drawer {
+      display: flex !important; position: fixed; left: 68px; top: 44px; bottom: 0; width: 310px; max-width: 72vw;
+      background: var(--bg1); border-right: 2px solid var(--teal); z-index: 70;
+      box-shadow: 10px 0 30px rgba(0,0,0,0.72);
+    }
+    body.platform-android.mob-sheet-drawer .left-pane .mob-sheet-bar {
+      display: flex !important; position: fixed; left: 68px; top: 0; width: 310px; max-width: 72vw; height: 44px;
+      z-index: 71; border-right: 2px solid var(--teal);
+    }
+    body.platform-android.mob-sheet-insp .right-pane {
+      display: flex !important; position: fixed; left: 68px; top: 44px; bottom: 0; width: 310px; max-width: 72vw;
+      border: none; border-right: 2px solid var(--teal); z-index: 70;
+      box-shadow: 10px 0 30px rgba(0,0,0,0.72);
+    }
+  }
+
+  /* Optional Preview-Only Expand on Android (keeps OS status/nav bars visible) */
+  body.platform-android.mob-preview-max .topbar,
+  body.platform-android.mob-preview-max .mob-edit-strip,
+  body.platform-android.mob-preview-max .timeline-pane,
+  body.platform-android.mob-preview-max .mob-dock,
+  body.platform-android.mob-preview-max .left-pane,
+  body.platform-android.mob-preview-max .right-pane { display: none !important; }
+  body.platform-android.mob-preview-max .upper { flex: 1; height: 100%; border: none; }
 </style>
 </head>
 <body>
@@ -410,12 +576,15 @@
     <span id="liteBadge" class="badge" style="cursor:pointer;" onclick="toggleLiteMode()" title="Potato PC Performance Mode: lightweight preview &amp; fast timeline rendering">⚡ Lite: OFF</span>
     <span id="autosaveBadge" class="badge" style="cursor:pointer;" onclick="toggleAutosave()" title="Toggle Auto-Save (every 15s + on edits)">AutoSave: ON</span>
     <span id="projStatus" class="badge" style="display:none"></span>
+    <button id="mobUndoBtn" class="mob-only" onclick="undo()" title="Undo">↶</button>
+    <button id="mobRedoBtn" class="mob-only" onclick="redo()" title="Redo">↷</button>
     <div class="spacer"></div>
-    <button id="updBtn" onclick="openUpdateModal()" title="Check for Updates &amp; View GitHub Releases"><span class="upd-dot" id="updDot"></span><span id="updBtnLbl">v1.0.2</span></button>
+    <button id="mobProjBtn" class="mob-only" onclick="openMobProjectModal()" title="Project &amp; Settings">📁 Menu</button>
+    <button id="updBtn" onclick="openUpdateModal()" title="Check for Updates &amp; View GitHub Releases"><span class="upd-dot" id="updDot"></span><span id="updBtnLbl">v1.0.3</span></button>
     <button id="rpcBtn" onclick="openDiscordModal()" title="Configure Discord Rich Presence"><span class="rpc-dot" id="rpcDot"></span>Discord</button>
-    <button onclick="openProjectFile()" title="Open Project (Ctrl+O)">📂 Open</button>
-    <button onclick="saveProjectFile(false)" title="Save Project (Ctrl+S)">💾 Save</button>
-    <button onclick="saveProjectFile(true)" title="Save Project As...">Save As</button>
+    <button id="openProjBtn" onclick="openProjectFile()" title="Open Project (Ctrl+O)">📂 Open</button>
+    <button id="saveProjBtn" onclick="saveProjectFile(false)" title="Save Project (Ctrl+S)">💾 Save</button>
+    <button id="saveAsProjBtn" onclick="saveProjectFile(true)" title="Save Project As...">Save As</button>
     <div class="seg">
       <button id="ratio916" class="active" onclick="setRatio('9:16')">9:16</button>
       <button id="ratio169" onclick="setRatio('16:9')">16:9</button>
@@ -440,6 +609,10 @@
   <div class="upper">
     <!-- LEFT RAIL + DRAWER -->
     <div class="left-pane">
+      <div class="mob-sheet-bar" id="mobSheetHdrLeft">
+        <b id="mobSheetTitle">Media</b>
+        <button class="primary" onclick="mobCloseSheets()">Done ✕</button>
+      </div>
       <div class="rail" id="rail">
         <button class="active" data-tab="media" onclick="setLeftTab('media')"><span class="ico">🎬</span>Media</button>
         <button data-tab="audio" onclick="setLeftTab('audio')"><span class="ico">🎵</span>Audio</button>
@@ -448,6 +621,7 @@
         <button data-tab="filters" onclick="setLeftTab('filters')"><span class="ico">◐</span>Filters</button>
         <button data-tab="effects" onclick="setLeftTab('effects')"><span class="ico">✨</span>FX</button>
         <button data-tab="ai" onclick="setLeftTab('ai')"><span class="ico">🤖</span>AI</button>
+        <button class="mob-only" data-tab="inspect" onclick="mobOpenInspector()"><span class="ico">🎛</span>Edit</button>
       </div>
       <div class="drawer" id="drawer"></div>
     </div>
@@ -484,6 +658,7 @@
         <button onclick="stepPlayhead(1)" title="Forward 1s (Right Arrow)">+1s</button>
         <button onclick="seekTo(getTotalDuration())" title="End">⏭</button>
         <button id="muteBtn" onclick="toggleMute()" title="Mute preview">🔊</button>
+        <button id="mobStageExpandBtn" class="mob-only" onclick="toggleMobPreviewMax()" title="Expand Preview">⛶</button>
         <label class="chk" title="Auto-duck audio under Voiceover"><input type="checkbox" id="duckChk" checked>Duck</label>
         <span class="badge" id="bpmBadge" style="display:none">0 BPM</span>
       </div>
@@ -491,9 +666,30 @@
 
     <!-- RIGHT INSPECTOR -->
     <div class="right-pane">
+      <div class="mob-sheet-bar" id="mobSheetHdrRight">
+        <b>Clip &amp; Frame Edit</b>
+        <button class="primary" onclick="mobCloseSheets()">Done ✕</button>
+      </div>
       <div class="insp-tabs" id="inspTabs"></div>
       <div class="insp-body" id="inspBody"></div>
     </div>
+  </div>
+
+  <!-- MOBILE QUICK ACTION STRIP (ANDROID ONLY) -->
+  <div class="mob-edit-strip" id="mobEditStrip">
+    <button onclick="splitAtPlayhead()">✂ Split</button>
+    <button class="danger" onclick="deleteSelected()">🗑 Delete</button>
+    <button onclick="mobOpenInspector()">🎛 Edit</button>
+    <button onclick="trimLeftToPlayhead()">|[ Trim L</button>
+    <button onclick="trimRightToPlayhead()">]| Trim R</button>
+    <button onclick="addMarker()">🔖 Mark</button>
+    <button onclick="removeMarkerNearPlayhead(event)">🔖×</button>
+    <button id="mobSnapBtn" class="active" onclick="toggleSnap();syncMobUiState();">🧲 Snap</button>
+    <button id="mobLinkBtn" class="active" onclick="toggleLinkClips();syncMobUiState();">🔗 Link</button>
+    <button onclick="addLayer('video')">+V</button>
+    <button onclick="addLayer('audio')">+A</button>
+    <button onclick="addLayer('text')">+T</button>
+    <button onclick="fitTimeline()">Fit</button>
   </div>
 
   <!-- BOTTOM DAVINCI-STYLE TIMELINE -->
@@ -547,6 +743,45 @@
       </div>
     </div>
   </div>
+
+  <!-- CAPCUT-STYLE BOTTOM DOCK (ANDROID PORTRAIT) -->
+  <div class="mob-dock" id="mobDock">
+    <button class="active" data-mob="media" onclick="mobOpenDrawer('media')"><span class="ico">🎬</span>Media</button>
+    <button data-mob="audio" onclick="mobOpenDrawer('audio')"><span class="ico">🎵</span>Audio</button>
+    <button data-mob="text" onclick="mobOpenDrawer('text')"><span class="ico">T</span>Text</button>
+    <button data-mob="filters" onclick="mobOpenDrawer('filters')"><span class="ico">◐</span>Filters</button>
+    <button data-mob="effects" onclick="mobOpenDrawer('effects')"><span class="ico">✨</span>FX</button>
+    <button data-mob="trans" onclick="mobOpenDrawer('trans')"><span class="ico">⇆</span>Trans</button>
+    <button data-mob="inspect" onclick="mobOpenInspector()"><span class="ico">🎛</span>Edit</button>
+    <button data-mob="ai" onclick="mobOpenDrawer('ai')"><span class="ico">🤖</span>AI</button>
+  </div>
+</div>
+<div class="mob-backdrop" id="mobBackdrop" onclick="mobCloseSheets()"></div>
+
+<!-- MOBILE PROJECT & SETTINGS MODAL -->
+<div class="modal-bg" id="mobProjectModal">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between;">
+      <h3 style="font-size:15px;">Project &amp; Settings</h3>
+      <button onclick="document.getElementById('mobProjectModal').style.display='none'">Close ✕</button>
+    </div>
+    <div class="field">
+      <label>Project Name</label>
+      <input id="mobProjNameInput" oninput="document.getElementById('projName').value=this.value;scheduleAutosave(true);">
+    </div>
+    <div class="row">
+      <button onclick="document.getElementById('mobProjectModal').style.display='none';openProjectFile();">📂 Open .xcut</button>
+      <button class="primary" onclick="document.getElementById('mobProjectModal').style.display='none';saveProjectFile(false);">💾 Save</button>
+      <button onclick="document.getElementById('mobProjectModal').style.display='none';saveProjectFile(true);">Save As</button>
+    </div>
+    <div class="row">
+      <button id="mobLiteBtn" onclick="toggleLiteMode();syncMobUiState();">⚡ Lite: ON</button>
+      <button id="mobAutosaveBtn" onclick="toggleAutosave();syncMobUiState();">AutoSave: ON</button>
+    </div>
+    <div class="row">
+      <button onclick="document.getElementById('mobProjectModal').style.display='none';openUpdateModal();">Check Updates</button>
+    </div>
+  </div>
 </div>
 
 <!-- DISCORD RPC MODAL -->
@@ -579,12 +814,12 @@
   <div class="modal" style="width:480px;">
     <div class="row" style="justify-content:space-between;">
       <h3 style="font-size:15px;">XCut Updates &amp; Releases</h3>
-      <span class="badge" id="updModalBadge">v1.0.2</span>
+      <span class="badge" id="updModalBadge">v1.0.3</span>
     </div>
     <div class="row" style="justify-content:space-between;background:var(--bg0);padding:8px 10px;border-radius:6px;border:1px solid var(--bd);">
       <div>
         <div style="font-size:10px;color:var(--mut);">Installed Version</div>
-        <div id="updCurVer" style="font-weight:700;font-size:13px;">v1.0.2</div>
+        <div id="updCurVer" style="font-weight:700;font-size:13px;">v1.0.3</div>
       </div>
       <div style="text-align:right;">
         <div style="font-size:10px;color:var(--mut);">Latest GitHub Release</div>
@@ -837,7 +1072,7 @@ const S = {
   hevcNvenc: false,
   hwDecode: '',
   liteMode: false,
-  version: '1.0.2',
+  version: '1.0.3',
   releasesUrl: 'https://github.com/Lasith26/XCut/releases',
   updateInfo: null,
 };
@@ -1581,6 +1816,11 @@ async function boot() {
       document.getElementById('expGpuTag').textContent = st.nvenc ? 'NVIDIA NVENC GPU' : (st.platform === 'android' ? 'Android MediaCodec HW' : 'CPU Encoder');
       const rpcBtn = document.getElementById('rpcBtn');
       if (rpcBtn && st.platform === 'android') rpcBtn.style.display = 'none';
+      if (st.platform === 'android') {
+        document.body.classList.add('platform-android');
+        syncMobUiState();
+        setTimeout(resizeStage, 80);
+      }
       if (st.version) S.version = st.version;
       if (st.releasesUrl) S.releasesUrl = st.releasesUrl;
       const ul = document.getElementById('updBtnLbl');
@@ -1600,8 +1840,9 @@ async function boot() {
 function resizeStage() {
   const wrap = document.getElementById('stageWrap');
   const stage = document.getElementById('stage');
-  const W = wrap.clientWidth - 24, H = wrap.clientHeight - 24;
-  if (W < 50 || H < 50) return;
+  const pad = document.body.classList.contains('platform-android') ? 10 : 24;
+  const W = wrap.clientWidth - pad, H = wrap.clientHeight - pad;
+  if (W < 40 || H < 40) return;
   const ar = S.ratio === '9:16' ? (9 / 16) : (16 / 9);
   let w = W, h = W / ar;
   if (h > H) { h = H; w = H * ar; }
@@ -1621,7 +1862,83 @@ function setRatio(r) {
   syncDiscordPresence();
 }
 
+const TAB_LABELS = { media: 'Media Library', audio: 'Audio & Music', text: 'Text & Counters', trans: 'Transitions', filters: 'Color Filters', effects: 'Visual Effects', ai: 'AI Studio' };
+
+function syncMobUiState() {
+  const snapB = document.getElementById('mobSnapBtn');
+  if (snapB) snapB.classList.toggle('active', S.snapOn);
+  const linkB = document.getElementById('mobLinkBtn');
+  if (linkB) linkB.classList.toggle('active', S.linkClips);
+  const liteB = document.getElementById('mobLiteBtn');
+  if (liteB) liteB.textContent = S.liteMode ? '⚡ Lite Preview: ON' : '⚡ Lite Preview: OFF';
+  const asB = document.getElementById('mobAutosaveBtn');
+  if (asB) asB.textContent = S.autosaveOn ? 'AutoSave: ON' : 'AutoSave: OFF';
+  const titleEl = document.getElementById('mobSheetTitle');
+  if (titleEl) titleEl.textContent = TAB_LABELS[S.leftTab] || 'Tools';
+  const isInsp = document.body.classList.contains('mob-sheet-insp');
+  document.querySelectorAll('#mobDock button').forEach(b => {
+    const t = b.dataset.mob;
+    b.classList.toggle('active', isInsp ? t === 'inspect' : (!isInsp && t === S.leftTab));
+  });
+}
+
+function mobCloseSheets() {
+  document.body.classList.remove('mob-sheet-drawer', 'mob-sheet-insp');
+  syncMobUiState();
+}
+
+function mobOpenDrawer(tab) {
+  const already = document.body.classList.contains('mob-sheet-drawer') && S.leftTab === tab;
+  if (already) { mobCloseSheets(); return; }
+  S.leftTab = tab;
+  document.querySelectorAll('#rail button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.body.classList.remove('mob-sheet-insp');
+  document.body.classList.add('mob-sheet-drawer');
+  renderDrawer();
+  syncMobUiState();
+}
+
+function mobOpenInspector() {
+  const already = document.body.classList.contains('mob-sheet-insp');
+  if (already) { mobCloseSheets(); return; }
+  document.body.classList.remove('mob-sheet-drawer');
+  document.body.classList.add('mob-sheet-insp');
+  renderInspector();
+  syncMobUiState();
+}
+
+function openMobProjectModal() {
+  const inp = document.getElementById('mobProjNameInput');
+  if (inp) inp.value = document.getElementById('projName').value;
+  syncMobUiState();
+  document.getElementById('mobProjectModal').style.display = 'grid';
+}
+
+function toggleMobPreviewMax() {
+  document.body.classList.toggle('mob-preview-max');
+  const b = document.getElementById('mobStageExpandBtn');
+  if (b) b.textContent = document.body.classList.contains('mob-preview-max') ? '✕' : '⛶';
+  setTimeout(resizeStage, 40);
+}
+
+window.__handleAndroidBack = () => {
+  if (document.body.classList.contains('mob-preview-max')) { toggleMobPreviewMax(); return true; }
+  for (const id of ['mobProjectModal', 'exportModal', 'updateModal', 'discordModal']) {
+    const m = document.getElementById(id);
+    if (m && m.style.display === 'grid') { m.style.display = 'none'; return true; }
+  }
+  if (document.body.classList.contains('mob-sheet-drawer') || document.body.classList.contains('mob-sheet-insp')) {
+    mobCloseSheets();
+    return true;
+  }
+  return false;
+};
+
 function setLeftTab(tab) {
+  if (document.body.classList.contains('platform-android')) {
+    mobOpenDrawer(tab);
+    return;
+  }
   S.leftTab = tab;
   document.querySelectorAll('#rail button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   renderDrawer();
