@@ -1,0 +1,38 @@
+# Python / Virtualenv
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local secrets & user API keys
+config.json
+
+# User media, renders, voices, and saved projects
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi
+*.mp3
+*.wav
+*.m4a
+*.flac
+*.srt
+*.ass
+*.xcut
+*.cutflow
+New Text Document.txt
+
+# Build & Installer artifacts (upload XCut-Setup.exe to GitHub Releases instead)
+build/
+dist/
+installer_out/
+*.exe
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
